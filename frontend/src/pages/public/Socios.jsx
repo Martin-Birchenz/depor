@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   registerMember,
   uploadMemberPhoto,
 } from "../../service/member.service.js";
-
+import api from "../../service/api.js";
 import ModalPagarCuota from "../../components/public/ModalPagarCuota.jsx";
 
 export default function Socios() {
@@ -32,6 +32,48 @@ export default function Socios() {
   const [successMessage, setSuccessMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
 
+  // Confirmación automática al volver de Mercado Pago
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("status") || params.get("collection_status");
+    const paymentId = params.get("payment_id") || params.get("collection_id");
+
+    if (status === "approved" || status === "success") {
+      if (paymentId && paymentId !== "null") {
+        api
+          .post("/payments/confirm-return", { paymentId })
+          .then((res) => {
+            if (res.data?.processed) {
+              setSuccessMessage(
+                "¡Pago acreditado con éxito! Tu estado societario ya figura Al Día.",
+              );
+            }
+          })
+          .catch((err) => {
+            console.error("Error confirmando retorno MP:", err);
+            setErrorMessage(
+              "El pago se realizó en Mercado Pago, pero hubo un problema al actualizar el estado. Contactá a secretaría con tu comprobante.",
+            );
+          });
+      } else {
+        setSuccessMessage(
+          "¡Pago recibido! Tu cuota se actualizará en instantes.",
+        );
+      }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (status === "failure" || status === "rejected") {
+      setErrorMessage(
+        "El pago no pudo completarse o fue rechazado por Mercado Pago. Podés intentarlo nuevamente.",
+      );
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (status === "pending" || status === "in_process") {
+      setSuccessMessage(
+        "Tu pago quedó pendiente de acreditación en Mercado Pago. Apenas se apruebe, tu estado pasará a Al Día automáticamente.",
+      );
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -48,7 +90,6 @@ export default function Socios() {
     }
   };
 
-  // Manejo de familiares convivientes
   const addFamilyMember = () => {
     setFormData((prev) => ({
       ...prev,
@@ -81,7 +122,6 @@ export default function Socios() {
     setSuccessMessage(null);
 
     try {
-      // 1. Subida obligatoria de la foto del rostro a Cloudinary
       let photoUrl = "";
       if (photoFile) {
         photoUrl = await uploadMemberPhoto(photoFile);
@@ -91,7 +131,6 @@ export default function Socios() {
         );
       }
 
-      // 2. Preparar el payload respetando el esquema del backend
       const payload = {
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
@@ -101,30 +140,26 @@ export default function Socios() {
         phone: formData.phone.trim(),
         category: formData.category,
         photoUrl: photoUrl,
-        status: payOnline ? "debtor" : "debtor", // Se activa cuando se confirma el pago
+        status: "debtor",
         tutorInfo: formData.category === "cadete" ? formData.tutorInfo : null,
         familyMembers:
           formData.category === "familiar" ? formData.familyMembers : null,
       };
 
-      const newMember = await registerMember(payload);
+      const response = await registerMember(payload);
+      const created = response?.data || response;
+      const createdMemberId =
+        created?.id?.insertId || created?.idmembers || created?.id;
 
-      if (payOnline) {
-        // 3. Generar la preferencia de Mercado Pago y redirigir
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL || "/api"}/payments/create-preference`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              memberId: newMember.id || newMember.idmembers,
-            }),
-          },
-        );
+      if (payOnline && createdMemberId) {
+        const { data } = await api.post("/payments/create-preference", {
+          memberId: createdMemberId,
+          months: 1,
+        });
 
-        const data = await res.json();
-        if (data.initPoint) {
-          window.location.href = data.initPoint;
+        const redirectUrl = data.initPoint || data.sandboxInitPoint;
+        if (redirectUrl) {
+          window.location.href = redirectUrl;
           return;
         }
       }
@@ -176,16 +211,40 @@ export default function Socios() {
         </p>
       </div>
 
-      <div className="card bg-white border shadow-sm text-center mb-5 p-4">
-        <h5 className="fw-bold mb-3">¿Ya formás parte de el club?</h5>
-        <div>
-          <button
-            type="button"
-            className="btn btn-dark fw-bold px-4 py-2"
-            onClick={() => setShowPagarCuota(true)}
+      {successMessage && (
+        <div className="container mb-4" style={{ maxWidth: "960px" }}>
+          <div
+            className="alert alert-success fw-semibold shadow-sm"
+            role="alert"
           >
-            Abonar cuota mensual
-          </button>
+            {successMessage}
+          </div>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="container mb-4" style={{ maxWidth: "960px" }}>
+          <div
+            className="alert alert-danger fw-semibold shadow-sm"
+            role="alert"
+          >
+            {errorMessage}
+          </div>
+        </div>
+      )}
+
+      <div className="container" style={{ maxWidth: "960px" }}>
+        <div className="card bg-white border shadow-sm text-center mb-5 p-4">
+          <h5 className="fw-bold mb-3">¿Ya formás parte de el club?</h5>
+          <div>
+            <button
+              type="button"
+              className="btn btn-dark fw-bold px-4 py-2"
+              onClick={() => setShowPagarCuota(true)}
+            >
+              Abonar cuota mensual
+            </button>
+          </div>
         </div>
       </div>
 
@@ -233,18 +292,6 @@ export default function Socios() {
           <div className="col-12 col-md-7">
             <div className="card bg-white p-4 p-md-5 border-0 shadow-sm">
               <h3 className="fw-bold mb-4">Completá tus datos</h3>
-
-              {successMessage && (
-                <div className="alert alert-success small mb-4" role="alert">
-                  {successMessage}
-                </div>
-              )}
-
-              {errorMessage && (
-                <div className="alert alert-danger small mb-4" role="alert">
-                  {errorMessage}
-                </div>
-              )}
 
               <form onSubmit={(e) => handleSubmit(e, true)}>
                 <div className="row g-3 mb-3">
