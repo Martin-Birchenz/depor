@@ -22,6 +22,43 @@ function calculateMembersCount(member) {
   return 1;
 }
 
+// Función compartida e idempotente para acreditar un pago aprobado
+async function processApprovedPayment(paymentId) {
+  if (!paymentId) return { processed: false, reason: "missing_id" };
+
+  const alreadyProcessed = await memberRepository.isPaymentProcessed(paymentId);
+  if (alreadyProcessed) {
+    return { processed: true, alreadyExisted: true };
+  }
+
+  const payment = await paymentClient.get({ id: String(paymentId) });
+
+  if (payment && payment.status === "approved") {
+    const externalRef = payment.external_reference;
+
+    if (externalRef && externalRef.startsWith("member_fee:")) {
+      const parts = externalRef.split(":");
+      const memberId = parts[1];
+      const months = parts[2] ? Number(parts[2]) : 1;
+
+      await memberRepository.extendMonths(memberId, months);
+      await memberRepository.recordProcessedPayment(
+        paymentId,
+        memberId,
+        months,
+        payment.transaction_amount,
+      );
+
+      console.log(
+        `[MP Acreditado] Pago ${paymentId} acreditado al socio ID ${memberId} (+${months} mes/es).`,
+      );
+      return { processed: true, memberId, months };
+    }
+  }
+
+  return { processed: false, status: payment?.status || "unknown" };
+}
+
 class PaymentController {
   // 1. Consultar estado societario para pago
   async checkMemberDebt(req, res, next) {
@@ -131,7 +168,6 @@ class PaymentController {
         surname: member.last_name || "Depor",
       };
 
-      // Solo enviamos email si el socio lo tiene cargado (evita bloqueos de MP por emails ficticios)
       if (member.email && member.email.includes("@")) {
         payerData.email = member.email.trim();
       }
@@ -179,7 +215,23 @@ class PaymentController {
     }
   }
 
-  // 3. Webhook de Mercado Pago (Idempotente)
+  // 3. Confirmación al volver de Mercado Pago (Frontend -> Backend)
+  async confirmPaymentReturn(req, res, next) {
+    try {
+      const { paymentId } = req.body;
+      if (!paymentId) {
+        return res.status(400).json({ message: "Falta paymentId" });
+      }
+
+      const result = await processApprovedPayment(paymentId);
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error("Error confirmando retorno MP:", error);
+      next(error);
+    }
+  }
+
+  // 4. Webhook de Mercado Pago (Idempotente)
   async handleWebhook(req, res) {
     res.status(200).send("OK");
 
@@ -193,37 +245,7 @@ class PaymentController {
         req.query?.["data.id"] || req.query?.id || req.body?.data?.id;
 
       if (topic === "payment" && paymentId) {
-        const alreadyProcessed =
-          await memberRepository.isPaymentProcessed(paymentId);
-        if (alreadyProcessed) {
-          console.log(
-            `[MP Webhook] Pago ${paymentId} ya procesado. Omitiendo.`,
-          );
-          return;
-        }
-
-        const payment = await paymentClient.get({ id: String(paymentId) });
-
-        if (payment && payment.status === "approved") {
-          const externalRef = payment.external_reference;
-
-          if (externalRef && externalRef.startsWith("member_fee:")) {
-            const parts = externalRef.split(":");
-            const memberId = parts[1];
-            const months = parts[2] ? Number(parts[2]) : 1;
-
-            await memberRepository.extendMonths(memberId, months);
-            await memberRepository.recordProcessedPayment(
-              paymentId,
-              memberId,
-              months,
-              payment.transaction_amount,
-            );
-            console.log(
-              `[MP Webhook] Pago ${paymentId} acreditado al socio ID ${memberId} (+${months} mes/es).`,
-            );
-          }
-        }
+        await processApprovedPayment(paymentId);
       }
     } catch (error) {
       console.error("Error en Webhook Mercado Pago:", error);

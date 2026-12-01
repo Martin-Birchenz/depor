@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import api from "../../service/api";
 
 export default function ModalPagarCuota({ show, onClose }) {
@@ -7,10 +7,40 @@ export default function ModalPagarCuota({ show, onClose }) {
   const [months, setMonths] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [paymentSuccessMsg, setPaymentSuccessMsg] = useState(null);
 
   const monthlyRate = member?.monthlyFee || 5000;
 
-  if (!show) return null;
+  // Detecta si Mercado Pago redirigió de vuelta con payment_id en la URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("status") || params.get("collection_status");
+    const paymentId = params.get("payment_id") || params.get("collection_id");
+
+    if (status === "approved" || status === "success") {
+      if (paymentId && paymentId !== "null") {
+        api
+          .post("/payments/confirm-return", { paymentId })
+          .then((res) => {
+            if (res.data?.processed) {
+              setPaymentSuccessMsg(
+                "¡Pago acreditado con éxito! Tu estado societario ya figura Al Día.",
+              );
+            }
+          })
+          .catch((err) => console.error("Error confirmando pago:", err));
+      } else {
+        setPaymentSuccessMsg(
+          "¡Pago recibido! Tu cuota se actualizará en instantes.",
+        );
+      }
+
+      // Limpiamos los parámetros de la URL para que no se repita al recargar
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  if (!show && !paymentSuccessMsg) return null;
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -68,6 +98,11 @@ export default function ModalPagarCuota({ show, onClose }) {
     return isNaN(d.getTime()) ? null : d.toLocaleDateString("es-AR");
   };
 
+  const handleCloseAll = () => {
+    setPaymentSuccessMsg(null);
+    if (onClose) onClose();
+  };
+
   return (
     <div
       className="modal fade show d-block"
@@ -81,11 +116,17 @@ export default function ModalPagarCuota({ show, onClose }) {
             <button
               type="button"
               className="btn-close btn-close-white"
-              onClick={onClose}
+              onClick={handleCloseAll}
             ></button>
           </div>
 
           <div className="modal-body p-4">
+            {paymentSuccessMsg && (
+              <div className="alert alert-success small mb-3">
+                {paymentSuccessMsg}
+              </div>
+            )}
+
             {error && (
               <div className="alert alert-danger small mb-3">{error}</div>
             )}

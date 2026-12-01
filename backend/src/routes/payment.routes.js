@@ -11,6 +11,9 @@ router.post(
   paymentController.createMemberPaymentPreference,
 );
 
+// Confirmación inmediata al volver del checkout de Mercado Pago (respaldo del webhook)
+router.post("/confirm-return", paymentController.confirmPaymentReturn);
+
 // Webhook que recibe las notificaciones de Mercado Pago
 router.post("/webhook", paymentController.handleWebhook);
 
