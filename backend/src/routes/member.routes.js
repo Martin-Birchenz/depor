@@ -19,9 +19,6 @@ router.use(authenticate);
 router.use(authorize(["adminBirchenz", "secretaria"]));
 
 router.get("/", (req, res, next) => memberController.getAll(req, res, next));
-router.post("/run-rollover", (req, res, next) =>
-  memberController.runRollover(req, res, next),
-);
 router.put("/:id", validate(updateMemberSchema), (req, res, next) =>
   memberController.update(req, res, next),
 );

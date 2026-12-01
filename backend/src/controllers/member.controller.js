@@ -101,18 +101,6 @@ class MemberController {
       next(error);
     }
   }
-
-  async runRollover(req, res, next) {
-    try {
-      const affected = await memberService.runMonthlyRollover();
-      return res.status(200).json({
-        message: `Actualización mensual completada: ${affected} socio(s) pasaron a estado Deudor.`,
-        affected,
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
 }
 
 module.exports = new MemberController();

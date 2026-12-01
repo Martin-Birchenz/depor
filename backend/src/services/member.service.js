@@ -112,14 +112,6 @@ class MemberService {
     await memberRepository.deleteById(id);
     return true;
   }
-
-  // Solo pasa a deudor a quienes tienen su vencimiento individual (paid_until) vencido
-  async runMonthlyRollover() {
-    const affected = await memberRepository.updateExpiredMemberships({
-      includeNullPaidUntil: false,
-    });
-    return affected;
-  }
 }
 
 module.exports = new MemberService();

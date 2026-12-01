@@ -7,7 +7,6 @@ import {
   updateMember,
   updateMemberStatus,
   deleteMember,
-  runMonthlyRollover,
   uploadMemberPhoto,
   applyPrepaidPlan,
   sendDebtorReminders,
@@ -52,9 +51,6 @@ export default function AdminSocios() {
   const [memberToDelete, setMemberToDelete] = useState(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
-
-  // Estado actualización de vencimientos
-  const [runningRollover, setRunningRollover] = useState(false);
 
   const defaultMemberState = {
     firstName: "",
@@ -181,7 +177,6 @@ export default function AdminSocios() {
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
-  // Cálculo total de personas (titulares + familiares adheridos)
   const totalPeopleCount = filteredMembers.reduce((acc, m) => {
     const fam =
       m.category === "familiar" ? parseFamilyList(m.family_members) : [];
@@ -199,27 +194,6 @@ export default function AdminSocios() {
       addToast("Estado actualizado con éxito", "success");
     } catch (error) {
       addToast("Error al actualizar el estado del socio.", "error");
-    }
-  };
-
-  const handleRunRollover = async () => {
-    const confirmed = window.confirm(
-      "¿Confirmás actualizar el estado de todos los socios activos con cuota vencida o sin fecha de pago a 'Deudor'?",
-    );
-    if (!confirmed) return;
-
-    setRunningRollover(true);
-    try {
-      const res = await runMonthlyRollover();
-      addToast(res.message || "Estados actualizados", "success");
-      fetchSocios();
-    } catch (err) {
-      addToast(
-        err.response?.data?.message || "Error al actualizar vencimientos",
-        "error",
-      );
-    } finally {
-      setRunningRollover(false);
     }
   };
 
@@ -566,16 +540,6 @@ export default function AdminSocios() {
             onClick={handleDownloadPDF}
           >
             Descargar PDF
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-warning btn-sm fw-bold px-3 py-2 text-dark"
-            onClick={handleRunRollover}
-            disabled={runningRollover}
-            title="Pasar a Deudor a todos los socios con cuota vencida"
-          >
-            {runningRollover ? "Actualizando..." : "Actualizar Vencimientos"}
           </button>
 
           <button
