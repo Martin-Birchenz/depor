@@ -126,6 +126,16 @@ class PaymentController {
       ).replace(/\/$/, "");
       const backendUrl = (process.env.BACKEND_URL || "").replace(/\/$/, "");
 
+      const payerData = {
+        name: member.first_name || "Socio",
+        surname: member.last_name || "Depor",
+      };
+
+      // Solo enviamos email si el socio lo tiene cargado (evita bloqueos de MP por emails ficticios)
+      if (member.email && member.email.includes("@")) {
+        payerData.email = member.email.trim();
+      }
+
       const preferenceBody = {
         items: [
           {
@@ -136,14 +146,7 @@ class PaymentController {
             currency_id: "ARS",
           },
         ],
-        payer: {
-          name: member.first_name || "Socio",
-          surname: member.last_name || "Depor",
-          email:
-            member.email && member.email.includes("@")
-              ? member.email.trim()
-              : "socio@eldepor.com.ar",
-        },
+        payer: payerData,
         external_reference: `member_fee:${member.idmembers || member.id}:${monthsQty}`,
         back_urls: {
           success: `${frontendUrl}/socios?status=success`,
@@ -152,7 +155,6 @@ class PaymentController {
         },
       };
 
-      // Mercado Pago solo permite auto_return con URLs HTTPS públicas (no localhost)
       if (frontendUrl.startsWith("https://")) {
         preferenceBody.auto_return = "approved";
       }
