@@ -29,9 +29,11 @@ class MemberService {
       ...data,
     };
   }
+
   async getMembers(filters) {
     return await memberRepository.findAll(filters);
   }
+
   async getMemberByDni(dni) {
     const member = await memberRepository.findByDni(dni);
 
@@ -43,6 +45,7 @@ class MemberService {
 
     return member;
   }
+
   async updateMemberStatus(id, status) {
     const member = await memberRepository.findById(id);
     if (!member) {
@@ -53,6 +56,7 @@ class MemberService {
     await memberRepository.updateStatus(id, status);
     return await memberRepository.findById(id);
   }
+
   async updateMember(id, data) {
     const member = await memberRepository.findById(id);
     if (!member) {
@@ -61,7 +65,6 @@ class MemberService {
       throw error;
     }
 
-    // Si cambió el DNI, validar que no choque con otro socio
     if (data.dni && data.dni !== member.dni) {
       const existing = await memberRepository.findByDni(data.dni);
       if (existing && (existing.idmembers || existing.id) !== Number(id)) {
@@ -71,7 +74,6 @@ class MemberService {
       }
     }
 
-    // Si cambió el N° de socio, validar colisión
     if (
       data.memberNumber &&
       Number(data.memberNumber) !== Number(member.member_number)
@@ -91,6 +93,24 @@ class MemberService {
 
     await memberRepository.update(id, data);
     return await memberRepository.findById(id);
+  }
+
+  async deleteMember(id) {
+    const member = await memberRepository.findById(id);
+    if (!member) {
+      const error = new Error("Socio no encontrado");
+      error.statusCode = 404;
+      throw error;
+    }
+    await memberRepository.deleteById(id);
+    return true;
+  }
+
+  async runMonthlyRollover() {
+    const affected = await memberRepository.updateExpiredMemberships({
+      includeNullPaidUntil: true,
+    });
+    return affected;
   }
 }
 

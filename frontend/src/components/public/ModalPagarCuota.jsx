@@ -8,7 +8,6 @@ export default function ModalPagarCuota({ show, onClose }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Obtener el valor mensual del socio (o 5000 por defecto)
   const monthlyRate = member?.monthlyFee || 5000;
 
   if (!show) return null;
@@ -45,8 +44,9 @@ export default function ModalPagarCuota({ show, onClose }) {
         months: Number(months),
       });
 
-      if (data.initPoint) {
-        window.location.href = data.initPoint;
+      const redirectUrl = data.initPoint || data.sandboxInitPoint;
+      if (redirectUrl) {
+        window.location.href = redirectUrl;
       } else {
         throw new Error("No se pudo generar el enlace de pago.");
       }
@@ -62,6 +62,8 @@ export default function ModalPagarCuota({ show, onClose }) {
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
+    const parts = String(dateStr).split("T")[0].split("-");
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? null : d.toLocaleDateString("es-AR");
   };
@@ -141,62 +143,74 @@ export default function ModalPagarCuota({ show, onClose }) {
                   </p>
                 </div>
 
-                <div className="mb-3">
-                  <label className="form-label small fw-bold">
-                    {member.isUpToDate
-                      ? "¿Deseás adelantar cuotas?"
-                      : "¿Cuántas cuotas vas a abonar?"}
-                  </label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={months}
-                    onChange={(e) => setMonths(Number(e.target.value))}
-                  >
-                    <option value={1}>
-                      1 Mes - ${(monthlyRate * 1).toLocaleString("es-AR")}
-                    </option>
-                    <option value={3}>
-                      3 Meses (Trimestre) - $
-                      {(monthlyRate * 3).toLocaleString("es-AR")}
-                    </option>
-                    <option value={6}>
-                      6 Meses (Semestre) - $
-                      {(monthlyRate * 6).toLocaleString("es-AR")}
-                    </option>
-                    <option value={12}>
-                      12 Meses (1 Año) - $
-                      {(monthlyRate * 12).toLocaleString("es-AR")}
-                    </option>
-                    <option value={24}>
-                      24 Meses (2 Años) - $
-                      {(monthlyRate * 24).toLocaleString("es-AR")}
-                    </option>
-                  </select>
-                </div>
-
-                {member.category === "familiar" && (
-                  <div className="small text-muted mt-1">
-                    Plan Familiar: incluye titular + {member.totalMembers - 1}{" "}
-                    integrante(s) (${monthlyRate.toLocaleString("es-AR")}/mes).
+                {member.category === "honorario" ? (
+                  <div className="alert alert-info small mb-3">
+                    Como Socio Honorario estás exento del pago de cuota social.
                   </div>
+                ) : (
+                  <>
+                    <div className="mb-3">
+                      <label className="form-label small fw-bold">
+                        {member.isUpToDate
+                          ? "¿Deseás adelantar cuotas?"
+                          : "¿Cuántas cuotas vas a abonar?"}
+                      </label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={months}
+                        onChange={(e) => setMonths(Number(e.target.value))}
+                      >
+                        <option value={1}>
+                          1 Mes - ${(monthlyRate * 1).toLocaleString("es-AR")}
+                        </option>
+                        <option value={3}>
+                          3 Meses (Trimestre) - $
+                          {(monthlyRate * 3).toLocaleString("es-AR")}
+                        </option>
+                        <option value={6}>
+                          6 Meses (Semestre) - $
+                          {(monthlyRate * 6).toLocaleString("es-AR")}
+                        </option>
+                        <option value={12}>
+                          12 Meses (1 Año) - $
+                          {(monthlyRate * 12).toLocaleString("es-AR")}
+                        </option>
+                        <option value={24}>
+                          24 Meses (2 Años) - $
+                          {(monthlyRate * 24).toLocaleString("es-AR")}
+                        </option>
+                      </select>
+                    </div>
+
+                    {member.category === "familiar" && (
+                      <div className="small text-muted mb-2">
+                        Plan Familiar: incluye titular +{" "}
+                        {member.totalMembers - 1} integrante(s) ($
+                        {monthlyRate.toLocaleString("es-AR")}/mes).
+                      </div>
+                    )}
+
+                    <div className="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+                      <span className="fw-bold">Total a abonar:</span>
+                      <span className="fs-5 fw-bold text-primary">
+                        ${(monthlyRate * months).toLocaleString("es-AR")}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-primary w-100 py-2 fw-bold"
+                      style={{
+                        backgroundColor: "#009ee3",
+                        borderColor: "#009ee3",
+                      }}
+                      onClick={handlePay}
+                      disabled={loading}
+                    >
+                      {loading ? "Generando link..." : "Pagar con Mercado Pago"}
+                    </button>
+                  </>
                 )}
-
-                <div className="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
-                  <span className="fw-bold">Total a abonar:</span>
-                  <span className="fs-5 fw-bold text-primary">
-                    ${(monthlyRate * months).toLocaleString("es-AR")}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-primary w-100 py-2 fw-bold"
-                  style={{ backgroundColor: "#009ee3", borderColor: "#009ee3" }}
-                  onClick={handlePay}
-                  disabled={loading}
-                >
-                  {loading ? "Generando link..." : "Pagar con Mercado Pago"}
-                </button>
 
                 <div className="text-center mt-3">
                   <button

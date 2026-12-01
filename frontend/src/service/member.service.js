@@ -15,6 +15,16 @@ export const updateMemberStatus = async (id, status) => {
   return response.data.data;
 };
 
+export const deleteMember = async (id) => {
+  const response = await api.delete(`/members/${id}`);
+  return response.data;
+};
+
+export const runMonthlyRollover = async () => {
+  const response = await api.post("/members/run-rollover");
+  return response.data;
+};
+
 export const uploadMemberPhoto = async (file) => {
   const formData = new FormData();
   formData.append("photo", file);

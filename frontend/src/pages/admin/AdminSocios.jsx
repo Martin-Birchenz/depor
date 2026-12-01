@@ -1,9 +1,13 @@
 import React, { useEffect, useState, useCallback } from "react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   getMembers,
   registerMember,
   updateMember,
   updateMemberStatus,
+  deleteMember,
+  runMonthlyRollover,
   uploadMemberPhoto,
   applyPrepaidPlan,
   sendDebtorReminders,
@@ -42,6 +46,15 @@ export default function AdminSocios() {
     exceptionReason: "",
   });
   const [savingPlan, setSavingPlan] = useState(false);
+
+  // Modal Eliminación con Precaución
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [memberToDelete, setMemberToDelete] = useState(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  // Estado actualización de vencimientos
+  const [runningRollover, setRunningRollover] = useState(false);
 
   const defaultMemberState = {
     firstName: "",
@@ -100,6 +113,17 @@ export default function AdminSocios() {
     fetchSocios();
   }, [fetchSocios]);
 
+  const parseFamilyList = (raw) => {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
   const handlePhotoChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -157,6 +181,13 @@ export default function AdminSocios() {
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
+  // Cálculo total de personas (titulares + familiares adheridos)
+  const totalPeopleCount = filteredMembers.reduce((acc, m) => {
+    const fam =
+      m.category === "familiar" ? parseFamilyList(m.family_members) : [];
+    return acc + 1 + fam.length;
+  }, 0);
+
   const handleStatusChange = async (id, newStatus) => {
     try {
       await updateMemberStatus(id, newStatus);
@@ -168,6 +199,155 @@ export default function AdminSocios() {
       addToast("Estado actualizado con éxito", "success");
     } catch (error) {
       addToast("Error al actualizar el estado del socio.", "error");
+    }
+  };
+
+  const handleRunRollover = async () => {
+    const confirmed = window.confirm(
+      "¿Confirmás actualizar el estado de todos los socios activos con cuota vencida o sin fecha de pago a 'Deudor'?",
+    );
+    if (!confirmed) return;
+
+    setRunningRollover(true);
+    try {
+      const res = await runMonthlyRollover();
+      addToast(res.message || "Estados actualizados", "success");
+      fetchSocios();
+    } catch (err) {
+      addToast(
+        err.response?.data?.message || "Error al actualizar vencimientos",
+        "error",
+      );
+    } finally {
+      setRunningRollover(false);
+    }
+  };
+
+  const handleDownloadPDF = () => {
+    if (filteredMembers.length === 0) {
+      addToast("No hay socios en la lista para exportar.", "error");
+      return;
+    }
+
+    const doc = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    });
+    const todayStr = new Date().toLocaleDateString("es-AR");
+
+    doc.setFontSize(15);
+    doc.setFont("helvetica", "bold");
+    doc.text("CLUB DEPORTIVO NOGOYÁ - PADRÓN DE SOCIOS", 14, 15);
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(
+      `Fecha de emisión: ${todayStr} | Titulares: ${filteredMembers.length} | Total personas (con grupo familiar): ${totalPeopleCount}`,
+      14,
+      21,
+    );
+
+    const sorted = [...filteredMembers].sort((a, b) =>
+      (a.last_name || "").localeCompare(b.last_name || "", "es"),
+    );
+
+    const statusMap = {
+      active: "Al Día",
+      debtor: "Deudor",
+      inactive: "Inactivo",
+    };
+
+    const rows = sorted.map((m) => {
+      const famList =
+        m.category === "familiar" ? parseFamilyList(m.family_members) : [];
+      const famText =
+        famList.length > 0
+          ? famList
+              .map((f) => `${f.fullName} (${f.relationship || "Fam."})`)
+              .join(", ")
+          : "-";
+
+      return [
+        `#${String(m.member_number || m.idmembers).padStart(4, "0")}`,
+        `${m.last_name || ""}, ${m.first_name || ""}`,
+        m.dni || "-",
+        categoryLabels[m.category] || m.category || "General",
+        m.phone || "-",
+        m.address || "-",
+        famText,
+        m.paid_until ? formatDate(m.paid_until) : "Sin reg.",
+        statusMap[m.status || "active"] || "Al Día",
+      ];
+    });
+
+    autoTable(doc, {
+      startY: 25,
+      head: [
+        [
+          "N°",
+          "Apellido y Nombre",
+          "DNI",
+          "Categoría",
+          "Teléfono",
+          "Domicilio",
+          "Grupo Familiar",
+          "Paga Hasta",
+          "Estado",
+        ],
+      ],
+      body: rows,
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      headStyles: {
+        fillColor: [20, 20, 20],
+        textColor: 255,
+        fontStyle: "bold",
+      },
+      alternateRowStyles: { fillColor: [246, 246, 246] },
+      columnStyles: {
+        0: { cellWidth: 14 },
+        1: { cellWidth: 42 },
+        2: { cellWidth: 22 },
+        3: { cellWidth: 26 },
+        4: { cellWidth: 26 },
+        5: { cellWidth: 38 },
+        6: { cellWidth: 55 },
+        7: { cellWidth: 22 },
+        8: { cellWidth: 18 },
+      },
+    });
+
+    doc.save(`Padron_Socios_ElDepor_${todayStr.replace(/\//g, "-")}.pdf`);
+    addToast("PDF del padrón descargado correctamente", "success");
+  };
+
+  const openDeleteModal = (member) => {
+    setMemberToDelete(member);
+    setDeleteConfirmText("");
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDelete = async (e) => {
+    e.preventDefault();
+    if (!memberToDelete) return;
+    if (deleteConfirmText.trim().toUpperCase() !== "ELIMINAR") return;
+
+    setDeleting(true);
+    try {
+      const id = memberToDelete.idmembers || memberToDelete.id;
+      await deleteMember(id);
+      setMembers((prev) => prev.filter((m) => (m.idmembers || m.id) !== id));
+      addToast("Socio eliminado definitivamente del padrón", "success");
+      setShowDeleteModal(false);
+      setMemberToDelete(null);
+      setDeleteConfirmText("");
+    } catch (err) {
+      addToast(
+        err.response?.data?.message || "No se pudo eliminar el socio",
+        "error",
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -284,7 +464,7 @@ export default function AdminSocios() {
           typeof member.tutor_info === "string"
             ? JSON.parse(member.tutor_info)
             : member.tutor_info;
-      } catch (e) {
+      } catch {
         parsedTutor = {
           fullName: "",
           dni: "",
@@ -294,17 +474,7 @@ export default function AdminSocios() {
       }
     }
 
-    let parsedFamily = [];
-    if (member.family_members) {
-      try {
-        parsedFamily =
-          typeof member.family_members === "string"
-            ? JSON.parse(member.family_members)
-            : member.family_members;
-      } catch (e) {
-        parsedFamily = [];
-      }
-    }
+    const parsedFamily = parseFamilyList(member.family_members);
 
     const regDate = member.created_at
       ? member.created_at.split("T")[0]
@@ -325,7 +495,7 @@ export default function AdminSocios() {
       photoUrl: member.photo_url || member.photoUrl || "",
       createdAt: regDate,
       tutorInfo: parsedTutor,
-      familyMembers: parsedFamily || [],
+      familyMembers: parsedFamily,
     });
 
     setPhotoPreview(member.photo_url || member.photoUrl || null);
@@ -374,7 +544,7 @@ export default function AdminSocios() {
 
   const formatDate = (dateStr) => {
     if (!dateStr) return "-";
-    const parts = dateStr.split("T")[0].split("-");
+    const parts = String(dateStr).split("T")[0].split("-");
     if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
     return dateStr;
   };
@@ -384,8 +554,30 @@ export default function AdminSocios() {
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
         <div>
           <h2 className="fw-bold mb-1">Padrón de Socios</h2>
+          <small className="text-muted">
+            Titulares: <strong>{filteredMembers.length}</strong> | Total
+            personas (con familiares): <strong>{totalPeopleCount}</strong>
+          </small>
         </div>
         <div className="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-outline-success btn-sm fw-bold px-3 py-2"
+            onClick={handleDownloadPDF}
+          >
+            Descargar PDF
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline-warning btn-sm fw-bold px-3 py-2 text-dark"
+            onClick={handleRunRollover}
+            disabled={runningRollover}
+            title="Pasar a Deudor a todos los socios con cuota vencida"
+          >
+            {runningRollover ? "Actualizando..." : "Actualizar Vencimientos"}
+          </button>
+
           <button
             type="button"
             className="btn btn-outline-danger btn-sm fw-bold px-3 py-2"
@@ -503,22 +695,12 @@ export default function AdminSocios() {
                         typeof member.prepaid_plan === "string"
                           ? JSON.parse(member.prepaid_plan)
                           : member.prepaid_plan;
-                    } catch (e) {
+                    } catch {
                       planInfo = null;
                     }
                   }
 
-                  let familyList = [];
-                  if (member.family_members) {
-                    try {
-                      familyList =
-                        typeof member.family_members === "string"
-                          ? JSON.parse(member.family_members)
-                          : member.family_members;
-                    } catch (e) {
-                      familyList = [];
-                    }
-                  }
+                  const familyList = parseFamilyList(member.family_members);
 
                   let tutorData = null;
                   if (member.tutor_info) {
@@ -527,7 +709,7 @@ export default function AdminSocios() {
                         typeof member.tutor_info === "string"
                           ? JSON.parse(member.tutor_info)
                           : member.tutor_info;
-                    } catch (e) {
+                    } catch {
                       tutorData = null;
                     }
                   }
@@ -607,7 +789,6 @@ export default function AdminSocios() {
                             </span>
                           </div>
 
-                          {/* Botón para expandir familiares */}
                           {member.category === "familiar" && (
                             <button
                               type="button"
@@ -620,7 +801,6 @@ export default function AdminSocios() {
                             </button>
                           )}
 
-                          {/* Botón para expandir tutor de juvenil */}
                           {member.category === "cadete" && tutorData && (
                             <button
                               type="button"
@@ -702,6 +882,14 @@ export default function AdminSocios() {
                               <option value="debtor">Deudor</option>
                               <option value="inactive">Inactivo</option>
                             </select>
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm py-0 px-2"
+                              title="Eliminar socio con confirmación"
+                              onClick={() => openDeleteModal(member)}
+                            >
+                              Eliminar
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -787,6 +975,91 @@ export default function AdminSocios() {
           </table>
         </div>
       </div>
+
+      {/* Modal Eliminar Socio con Precaución */}
+      {showDeleteModal && memberToDelete && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0,0,0,0.75)", zIndex: 1070 }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-danger border-2 shadow">
+              <div className="modal-header bg-danger text-white">
+                <h5 className="modal-title fw-bold">
+                  Eliminar Socio Definitivamente
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setShowDeleteModal(false)}
+                ></button>
+              </div>
+              <form onSubmit={handleConfirmDelete}>
+                <div className="modal-body p-4">
+                  <div className="alert alert-warning small">
+                    <strong>Atención:</strong> Esta acción borrará de forma
+                    permanente el registro del socio y su grupo familiar
+                    asociado. Si solo querés darlo de baja temporalmente sin
+                    perder sus datos, cambiale el estado a{" "}
+                    <strong>Inactivo</strong>.
+                  </div>
+
+                  <div className="bg-light p-3 rounded border mb-3 small">
+                    <div>
+                      <strong>Socio:</strong> {memberToDelete.first_name}{" "}
+                      {memberToDelete.last_name}
+                    </div>
+                    <div>
+                      <strong>N° Socio:</strong> #
+                      {String(
+                        memberToDelete.member_number ||
+                          memberToDelete.idmembers,
+                      ).padStart(4, "0")}
+                    </div>
+                    <div>
+                      <strong>DNI:</strong> {memberToDelete.dni}
+                    </div>
+                  </div>
+
+                  <label className="form-label small fw-bold">
+                    Para confirmar, escribí la palabra{" "}
+                    <span className="text-danger">ELIMINAR</span>:
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder="ELIMINAR"
+                    className="form-control form-control-sm"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  />
+                </div>
+                <div className="modal-footer bg-light">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => setShowDeleteModal(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      deleting ||
+                      deleteConfirmText.trim().toUpperCase() !== "ELIMINAR"
+                    }
+                    className="btn btn-sm btn-danger fw-bold px-3"
+                  >
+                    {deleting ? "Eliminando..." : "Confirmar Eliminación"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Nuevo / Editar Socio */}
       {showModal && (

@@ -11,15 +11,21 @@ class MemberController {
       next(error);
     }
   }
+
   async getAll(req, res, next) {
     try {
-      const { search, status } = req.query;
-      const members = await memberService.getMembers({ search, status });
+      const { search, status, category } = req.query;
+      const members = await memberService.getMembers({
+        search,
+        status,
+        category,
+      });
       return sendSuccess(res, members, "Members found successfully", 200);
     } catch (error) {
       next(error);
     }
   }
+
   async getByDni(req, res, next) {
     try {
       const { dni } = req.params;
@@ -29,6 +35,7 @@ class MemberController {
       next(error);
     }
   }
+
   async updateStatus(req, res, next) {
     try {
       const { id } = req.params;
@@ -44,6 +51,7 @@ class MemberController {
       next(error);
     }
   }
+
   async applyPrepaidPlan(req, res, next) {
     try {
       const { id } = req.params;
@@ -68,11 +76,39 @@ class MemberController {
       next(error);
     }
   }
+
   async update(req, res, next) {
     try {
       const { id } = req.params;
       const updated = await memberService.updateMember(id, req.body);
       return sendSuccess(res, updated, "Socio actualizado exitosamente", 200);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async remove(req, res, next) {
+    try {
+      const { id } = req.params;
+      await memberService.deleteMember(id);
+      return sendSuccess(
+        res,
+        null,
+        "Socio eliminado definitivamente del padrón",
+        200,
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async runRollover(req, res, next) {
+    try {
+      const affected = await memberService.runMonthlyRollover();
+      return res.status(200).json({
+        message: `Actualización mensual completada: ${affected} socio(s) pasaron a estado Deudor.`,
+        affected,
+      });
     } catch (error) {
       next(error);
     }

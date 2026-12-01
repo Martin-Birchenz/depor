@@ -1,10 +1,8 @@
 const { preferenceClient, paymentClient } = require("../config/mercadopago.js");
 const memberRepository = require("../repositories/member.repository.js");
 
-// Valor base de cuota individual
 const CUOTA_MENSUAL = Number(process.env.VALOR_CUOTA_SOCIO) || 5000;
 
-// Función pura fuera de la clase para evitar problemas de contexto en Express
 function calculateMembersCount(member) {
   if (!member) return 1;
 
@@ -19,7 +17,6 @@ function calculateMembersCount(member) {
     } else if (Array.isArray(member.family_members)) {
       membersList = member.family_members;
     }
-    // Titular (1) + integrantes registrados
     return 1 + (Array.isArray(membersList) ? membersList.length : 0);
   }
   return 1;
@@ -51,18 +48,26 @@ class PaymentController {
         });
       }
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = new Date().toLocaleDateString("en-CA", {
+        timeZone: "America/Argentina/Buenos_Aires",
+      });
+
       let isUpToDate = false;
 
       if (member.category === "honorario") {
         isUpToDate = true;
-      } else if (member.paid_until && member.paid_until >= today) {
-        isUpToDate = true;
-      } else if (member.status === "active" && !member.paid_until) {
+      } else if (member.status === "debtor") {
+        isUpToDate = false;
+      } else if (member.paid_until) {
+        const paidDate =
+          member.paid_until instanceof Date
+            ? member.paid_until.toISOString().split("T")[0]
+            : String(member.paid_until).split("T")[0];
+        isUpToDate = paidDate >= today;
+      } else if (member.status === "active") {
         isUpToDate = true;
       }
 
-      // Se usa la función directa sin 'this'
       const totalMembersInPlan = calculateMembersCount(member);
       const monthlyFee =
         member.category === "honorario"
@@ -101,11 +106,14 @@ class PaymentController {
         return res.status(404).json({ message: "Socio no encontrado" });
       }
 
+      if (member.category === "honorario") {
+        return res.status(400).json({
+          message: "Los socios honorarios están exentos del pago de cuota.",
+        });
+      }
+
       const totalMembersInPlan = calculateMembersCount(member);
-      const monthlyRate =
-        member.category === "honorario"
-          ? 0
-          : CUOTA_MENSUAL * totalMembersInPlan;
+      const monthlyRate = CUOTA_MENSUAL * totalMembersInPlan;
       const totalAmount = monthlyRate * monthsQty;
 
       const title =
@@ -113,30 +121,44 @@ class PaymentController {
           ? `Cuota Grupo Familiar (${totalMembersInPlan} integrantes - ${monthsQty} mes/es) - El Depor`
           : `Cuota Social (${monthsQty} mes/es) - El Depor`;
 
-      const preference = await preferenceClient.create({
-        body: {
-          items: [
-            {
-              id: `fee_${member.idmembers || member.id}`,
-              title: title,
-              quantity: 1,
-              unit_price: totalAmount,
-              currency_id: "ARS",
-            },
-          ],
-          payer: {
-            name: member.first_name || "Socio",
-            surname: member.last_name || "Depor",
-            email: member.email || "socio@eldepor.com.ar",
+      const frontendUrl = (
+        process.env.FRONTEND_URL || "http://localhost:5173"
+      ).replace(/\/$/, "");
+      const backendUrl = (process.env.BACKEND_URL || "").replace(/\/$/, "");
+
+      const preferenceBody = {
+        items: [
+          {
+            id: `fee_${member.idmembers || member.id}`,
+            title: title,
+            quantity: 1,
+            unit_price: Number(totalAmount),
+            currency_id: "ARS",
           },
-          external_reference: `member_fee:${member.idmembers || member.id}:${monthsQty}`,
-          back_urls: {
-            success: `${process.env.FRONTEND_URL || "http://localhost:5173"}/socios?status=success`,
-            failure: `${process.env.FRONTEND_URL || "http://localhost:5173"}/socios?status=failure`,
-            pending: `${process.env.FRONTEND_URL || "http://localhost:5173"}/socios?status=pending`,
-          },
-          auto_return: "approved",
+        ],
+        payer: {
+          name: member.first_name || "Socio",
+          surname: member.last_name || "Depor",
+          email:
+            member.email && member.email.includes("@")
+              ? member.email.trim()
+              : "socio@eldepor.com.ar",
         },
+        external_reference: `member_fee:${member.idmembers || member.id}:${monthsQty}`,
+        back_urls: {
+          success: `${frontendUrl}/socios?status=success`,
+          failure: `${frontendUrl}/socios?status=failure`,
+          pending: `${frontendUrl}/socios?status=pending`,
+        },
+        auto_return: "approved",
+      };
+
+      if (backendUrl && backendUrl.startsWith("https://")) {
+        preferenceBody.notification_url = `${backendUrl}/api/payments/webhook`;
+      }
+
+      const preference = await preferenceClient.create({
+        body: preferenceBody,
       });
 
       return res.status(200).json({
@@ -146,21 +168,36 @@ class PaymentController {
         months: monthsQty,
       });
     } catch (error) {
+      console.error("Error creando preferencia MP:", error);
       next(error);
     }
   }
 
-  // 3. Webhook de Mercado Pago
-  async handleWebhook(req, res, next) {
-    try {
-      const { query } = req;
-      const topic = query.topic || query.type;
-      const paymentId = query.id || query["data.id"];
+  // 3. Webhook de Mercado Pago (Idempotente)
+  async handleWebhook(req, res) {
+    // Respondemos 200 inmediatamente para que MP no marque timeout
+    res.status(200).send("OK");
 
-      res.status(200).send("OK");
+    try {
+      const topic =
+        req.query?.topic ||
+        req.query?.type ||
+        req.body?.type ||
+        req.body?.topic;
+      const paymentId =
+        req.query?.["data.id"] || req.query?.id || req.body?.data?.id;
 
       if (topic === "payment" && paymentId) {
-        const payment = await paymentClient.get({ id: paymentId });
+        const alreadyProcessed =
+          await memberRepository.isPaymentProcessed(paymentId);
+        if (alreadyProcessed) {
+          console.log(
+            `[MP Webhook] Pago ${paymentId} ya procesado. Omitiendo.`,
+          );
+          return;
+        }
+
+        const payment = await paymentClient.get({ id: String(paymentId) });
 
         if (payment && payment.status === "approved") {
           const externalRef = payment.external_reference;
@@ -171,6 +208,15 @@ class PaymentController {
             const months = parts[2] ? Number(parts[2]) : 1;
 
             await memberRepository.extendMonths(memberId, months);
+            await memberRepository.recordProcessedPayment(
+              paymentId,
+              memberId,
+              months,
+              payment.transaction_amount,
+            );
+            console.log(
+              `[MP Webhook] Pago ${paymentId} acreditado al socio ID ${memberId} (+${months} mes/es).`,
+            );
           }
         }
       }

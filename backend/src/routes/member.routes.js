@@ -19,8 +19,8 @@ router.use(authenticate);
 router.use(authorize(["adminBirchenz", "secretaria"]));
 
 router.get("/", (req, res, next) => memberController.getAll(req, res, next));
-router.get("/:id", (req, res, next) =>
-  memberController.getById(req, res, next),
+router.post("/run-rollover", (req, res, next) =>
+  memberController.runRollover(req, res, next),
 );
 router.put("/:id", validate(updateMemberSchema), (req, res, next) =>
   memberController.update(req, res, next),
@@ -30,10 +30,11 @@ router.patch(
   validate(updateMemberStatusSchema),
   (req, res, next) => memberController.updateStatus(req, res, next),
 );
-
-router.post("/:id/prepaid-plan", memberController.applyPrepaidPlan);
-
-router.put("/:id", memberController.update);
-// o router.patch("/:id", memberController.update);
+router.post("/:id/prepaid-plan", (req, res, next) =>
+  memberController.applyPrepaidPlan(req, res, next),
+);
+router.delete("/:id", (req, res, next) =>
+  memberController.remove(req, res, next),
+);
 
 module.exports = router;

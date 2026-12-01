@@ -120,7 +120,7 @@ class MemberRepository {
       params.push(term, term, term, term, term);
     }
 
-    query += " ORDER BY created_at DESC";
+    query += " ORDER BY last_name ASC, first_name ASC";
 
     const [rows] = await pool.execute(query, params);
     return rows;
@@ -171,7 +171,7 @@ class MemberRepository {
       fields.push("category = ?");
       params.push(data.category);
     }
-    if (data.memberNumber !== undefined) {
+    if (data.memberNumber !== undefined && data.memberNumber !== null) {
       fields.push("member_number = ?");
       params.push(Number(data.memberNumber));
     }
@@ -206,6 +206,12 @@ class MemberRepository {
   async updateStatus(id, status) {
     const query = `UPDATE members SET status = ? WHERE idmembers = ?`;
     const [result] = await pool.execute(query, [status, id]);
+    return result.affectedRows > 0;
+  }
+
+  async deleteById(id) {
+    const query = `DELETE FROM members WHERE idmembers = ?`;
+    const [result] = await pool.execute(query, [id]);
     return result.affectedRows > 0;
   }
 
@@ -249,41 +255,74 @@ class MemberRepository {
     return { success: result.affectedRows > 0, paidUntil: newPaidUntil };
   }
 
-  async extendRegularMonth(id) {
-    const member = await this.findById(id);
-    if (!member) return false;
+  // Actualiza a deudores a quienes tienen paid_until vencido o NULL (excepto honorarios)
+  async updateExpiredMemberships({ includeNullPaidUntil = true } = {}) {
+    const argDate = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/Argentina/Buenos_Aires",
+    });
 
-    const now = new Date();
-    let baseDate =
-      member.paid_until && new Date(member.paid_until) > now
-        ? new Date(member.paid_until)
-        : now;
+    let query;
+    let params;
 
-    baseDate.setMonth(baseDate.getMonth() + 1);
-    const newPaidUntil = baseDate.toISOString().split("T")[0];
+    if (includeNullPaidUntil) {
+      query = `
+        UPDATE members 
+        SET status = 'debtor' 
+        WHERE category != 'honorario' 
+          AND status = 'active' 
+          AND (paid_until IS NULL OR paid_until < ?)
+      `;
+      params = [argDate];
+    } else {
+      query = `
+        UPDATE members 
+        SET status = 'debtor' 
+        WHERE category != 'honorario' 
+          AND status = 'active' 
+          AND paid_until IS NOT NULL 
+          AND paid_until < ?
+      `;
+      params = [argDate];
+    }
 
-    const query = `
-      UPDATE members 
-      SET status = 'active', 
-          paid_until = ? 
-      WHERE idmembers = ?
-    `;
-    const [result] = await pool.execute(query, [newPaidUntil, id]);
-    return result.affectedRows > 0;
+    const [result] = await pool.execute(query, params);
+    return result.affectedRows;
   }
 
-  async updateExpiredMemberships() {
-    const today = new Date().toISOString().split("T")[0];
+  // Idempotencia de pagos Mercado Pago
+  async ensureMpPaymentsTable() {
     const query = `
-      UPDATE members 
-      SET status = 'debtor' 
-      WHERE category != 'honorario' 
-        AND status = 'active' 
-        AND paid_until IS NOT NULL 
-        AND paid_until < ?
+      CREATE TABLE IF NOT EXISTS mp_processed_payments (
+        payment_id VARCHAR(100) PRIMARY KEY,
+        member_id INT NOT NULL,
+        months INT NOT NULL DEFAULT 1,
+        amount DECIMAL(10,2) DEFAULT 0,
+        processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `;
-    const [result] = await pool.execute(query, [today]);
-    return result.affectedRows;
+    await pool.execute(query);
+  }
+
+  async isPaymentProcessed(paymentId) {
+    await this.ensureMpPaymentsTable();
+    const [rows] = await pool.execute(
+      `SELECT payment_id FROM mp_processed_payments WHERE payment_id = ? LIMIT 1`,
+      [String(paymentId)],
+    );
+    return rows.length > 0;
+  }
+
+  async recordProcessedPayment(paymentId, memberId, months, amount) {
+    await this.ensureMpPaymentsTable();
+    await pool.execute(
+      `INSERT IGNORE INTO mp_processed_payments (payment_id, member_id, months, amount) VALUES (?, ?, ?, ?)`,
+      [
+        String(paymentId),
+        Number(memberId),
+        Number(months),
+        Number(amount) || 0,
+      ],
+    );
   }
 
   async extendMonths(id, months = 1) {
@@ -296,8 +335,12 @@ class MemberRepository {
         ? new Date(member.paid_until)
         : now;
 
+    // Si estaba vencido o en NULL, cubrimos desde hoy hasta el fin de los meses abonados
     baseDate.setMonth(baseDate.getMonth() + Number(months));
-    const newPaidUntil = baseDate.toISOString().split("T")[0];
+    const year = baseDate.getFullYear();
+    const month = String(baseDate.getMonth() + 1).padStart(2, "0");
+    const day = String(baseDate.getDate()).padStart(2, "0");
+    const newPaidUntil = `${year}-${month}-${day}`;
 
     const query = `
       UPDATE members 
