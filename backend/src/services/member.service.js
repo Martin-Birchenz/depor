@@ -22,6 +22,13 @@ class MemberService {
       }
     }
 
+    // Si se registra sin fecha de vencimiento explícita, le damos 1 mes desde su ingreso
+    if (!data.paidUntil) {
+      const base = data.createdAt ? new Date(data.createdAt) : new Date();
+      base.setMonth(base.getMonth() + 1);
+      data.paidUntil = base.toISOString().split("T")[0];
+    }
+
     const newId = await memberRepository.create(data);
 
     return {
@@ -106,9 +113,10 @@ class MemberService {
     return true;
   }
 
+  // Solo pasa a deudor a quienes tienen su vencimiento individual (paid_until) vencido
   async runMonthlyRollover() {
     const affected = await memberRepository.updateExpiredMemberships({
-      includeNullPaidUntil: true,
+      includeNullPaidUntil: false,
     });
     return affected;
   }

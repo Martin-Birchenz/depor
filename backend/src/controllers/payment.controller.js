@@ -150,8 +150,12 @@ class PaymentController {
           failure: `${frontendUrl}/socios?status=failure`,
           pending: `${frontendUrl}/socios?status=pending`,
         },
-        auto_return: "approved",
       };
+
+      // Mercado Pago solo permite auto_return con URLs HTTPS públicas (no localhost)
+      if (frontendUrl.startsWith("https://")) {
+        preferenceBody.auto_return = "approved";
+      }
 
       if (backendUrl && backendUrl.startsWith("https://")) {
         preferenceBody.notification_url = `${backendUrl}/api/payments/webhook`;
@@ -175,7 +179,6 @@ class PaymentController {
 
   // 3. Webhook de Mercado Pago (Idempotente)
   async handleWebhook(req, res) {
-    // Respondemos 200 inmediatamente para que MP no marque timeout
     res.status(200).send("OK");
 
     try {
