@@ -25,7 +25,7 @@ function getMemberFee(member) {
 const initCronJobs = () => {
   // 1. Verificación diaria de cuotas vencidas según fecha individual paid_until (00:05 AM hora Argentina)
   cron.schedule(
-    "5 0 * * *",
+    "* * * * *",
     async () => {
       try {
         console.log(
