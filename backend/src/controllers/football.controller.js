@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const footballRepository = require("../repositories/football.repository.js");
 
 class FootballController {
   // --- PLANTEL Y SEGURO SOCIAL ---
