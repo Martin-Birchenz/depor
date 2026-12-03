@@ -51,6 +51,7 @@ export default function AdminFutbol() {
   const [players, setPlayers] = useState([]);
   const [loadingPlayers, setLoadingPlayers] = useState(true);
   const [divisionFilter, setDivisionFilter] = useState("todas");
+  const [transferFilter, setTransferFilter] = useState("todos");
   const [insuranceFilter, setInsuranceFilter] = useState("todos");
   const [playerSearch, setPlayerSearch] = useState("");
   const [showPlayerModal, setShowPlayerModal] = useState(false);
@@ -725,7 +726,10 @@ export default function AdminFutbol() {
       divisionFilter === "todas" || p.division === divisionFilter;
     const matchesIns =
       insuranceFilter === "todos" || p.insurance_status === insuranceFilter;
-    return matchesSearch && matchesDiv && matchesIns;
+    const currentTransfer = p.transfer_type || "fichado";
+    const matchesTransfer =
+      transferFilter === "todos" || currentTransfer === transferFilter;
+    return matchesSearch && matchesDiv && matchesIns && matchesTransfer;
   });
 
   const activeTournament =
@@ -1053,7 +1057,7 @@ export default function AdminFutbol() {
         <div>
           <div className="card border-0 shadow-sm p-3 mb-4 bg-white">
             <div className="row g-3 align-items-center">
-              <div className="col-12 col-md-4">
+              <div className="col-12 col-md-3">
                 <input
                   type="text"
                   className="form-control form-control-sm"
@@ -1062,7 +1066,7 @@ export default function AdminFutbol() {
                   onChange={(e) => setPlayerSearch(e.target.value)}
                 />
               </div>
-              <div className="col-6 col-md-3">
+              <div className="col-6 col-md-2">
                 <select
                   className="form-select form-select-sm"
                   value={divisionFilter}
@@ -1071,6 +1075,17 @@ export default function AdminFutbol() {
                   <option value="todas">Todas las divisiones</option>
                   <option value="primera">Primera División</option>
                   <option value="sub23">Sub-23</option>
+                </select>
+              </div>
+              <div className="col-6 col-md-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={transferFilter}
+                  onChange={(e) => setTransferFilter(e.target.value)}
+                >
+                  <option value="todos">Todos los pases</option>
+                  <option value="fichado">Fichados</option>
+                  <option value="prestamo">A préstamo</option>
                 </select>
               </div>
               <div className="col-6 col-md-3">
@@ -1086,7 +1101,7 @@ export default function AdminFutbol() {
                   <option value="inactivo">Inactivos / Baja</option>
                 </select>
               </div>
-              <div className="col-12 col-md-2 text-md-end">
+              <div className="col-6 col-md-2 text-md-end">
                 <button
                   className="btn btn-dark btn-sm fw-bold w-100"
                   onClick={openNewPlayerModal}

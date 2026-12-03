@@ -30,16 +30,21 @@ export default function AdminDashboard() {
     return <LoadingSpinner message="Consolidando métricas del club..." />;
   }
 
-  const { members, camp, canteen, apparel } = data || {
+  const { members, camp, football, canteen, apparel } = data || {
     members: { totals: {}, recent: [] },
     camp: { totals: {}, recent: [] },
+    football: { session: {}, topProducts: [], players: {}, expensesTotal: 0 },
     canteen: { session: {}, topProducts: [] },
     apparel: {},
   };
 
   const memTotals = members?.totals || {};
   const campTotals = camp?.totals || {};
-  const cantSession = canteen?.session || {};
+  const footballData = football || canteen || {};
+  const footSession = footballData?.session || {};
+  const footExpenses = Number(footballData?.expensesTotal || 0);
+  const footNetBalance = Number(footSession.total_amount || 0) - footExpenses;
+  const footPlayers = footballData?.players || {};
 
   const activePercent =
     memTotals.total > 0
@@ -65,6 +70,7 @@ export default function AdminDashboard() {
         </button>
       </div>
 
+      {/* PADRÓN DE SOCIOS */}
       <div
         className="card shadow-sm border mb-4 bg-white rounded-3 overflow-hidden"
         style={{ borderTop: "5px solid #0d6efd" }}
@@ -209,6 +215,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* COLONIA Y PILETA */}
       <div
         className="card shadow-sm border mb-4 bg-white rounded-3 overflow-hidden"
         style={{ borderTop: "5px solid #0dcaf0" }}
@@ -337,6 +344,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* SUBCOMISIÓN DE FÚTBOL + TIENDA Y STOCK */}
       <div className="row g-4">
         <div className="col-12 col-lg-7">
           <div
@@ -345,13 +353,15 @@ export default function AdminDashboard() {
           >
             <div className="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
               <div className="d-flex align-items-center gap-2">
-                <h5 className="fw-bold mb-0 text-dark">Cantina</h5>
+                <h5 className="fw-bold mb-0 text-dark">
+                  Subcomisión de Fútbol
+                </h5>
               </div>
               <Link
-                to="/admin/cantina"
+                to="/admin/futbol"
                 className="btn btn-sm btn-outline-warning fw-semibold text-dark"
               >
-                Abrir Mostrador →
+                Ir a Fútbol →
               </Link>
             </div>
             <div className="card-body p-3 p-md-4">
@@ -359,17 +369,25 @@ export default function AdminDashboard() {
                 <div className="col-12 col-sm-6">
                   <div className="p-3 rounded-3 bg-light border text-center">
                     <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                      Recaudación Turno
+                      Recaudación Jornada
                     </span>
                     <h3 className="fw-bold text-success mb-0">
                       $
-                      {Number(cantSession.total_amount || 0).toLocaleString(
+                      {Number(footSession.total_amount || 0).toLocaleString(
                         "es-AR",
                       )}
                     </h3>
-                    <span className="small text-muted">
-                      {cantSession.tickets_count || 0} comandas cobradas
+                    <span className="small text-muted d-block">
+                      {footSession.tickets_count || 0} comandas cobradas
                     </span>
+                    <small
+                      className={`fw-bold d-block mt-1 ${
+                        footNetBalance >= 0 ? "text-dark" : "text-danger"
+                      }`}
+                    >
+                      Neto (c/ gastos): $
+                      {footNetBalance.toLocaleString("es-AR")}
+                    </small>
                   </div>
                 </div>
                 <div className="col-12 col-sm-6">
@@ -378,19 +396,19 @@ export default function AdminDashboard() {
                       Desglose de Ingresos:
                     </span>
                     <div className="d-flex justify-content-between mb-1">
-                      <span> Efectivo:</span>
+                      <span>Efectivo:</span>
                       <strong className="text-dark">
                         $
-                        {Number(cantSession.efectivo || 0).toLocaleString(
+                        {Number(footSession.efectivo || 0).toLocaleString(
                           "es-AR",
                         )}
                       </strong>
                     </div>
                     <div className="d-flex justify-content-between mb-1">
-                      <span> Transferencia:</span>
+                      <span>Transferencia:</span>
                       <strong className="text-dark">
                         $
-                        {Number(cantSession.transferencia || 0).toLocaleString(
+                        {Number(footSession.transferencia || 0).toLocaleString(
                           "es-AR",
                         )}
                       </strong>
@@ -399,7 +417,7 @@ export default function AdminDashboard() {
                       <span>Débito:</span>
                       <strong className="text-dark">
                         $
-                        {Number(cantSession.debito || 0).toLocaleString(
+                        {Number(footSession.debito || 0).toLocaleString(
                           "es-AR",
                         )}
                       </strong>
@@ -407,6 +425,21 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               </div>
+
+              {(footPlayers.total !== undefined ||
+                footPlayers.pending_insurance !== undefined) && (
+                <div className="p-3 rounded-3 bg-light border mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                  <div>
+                    <span className="fw-bold text-dark">Plantel:</span>{" "}
+                    <span>{footPlayers.total || 0} jugadores</span>
+                  </div>
+                  <div>
+                    <span className="badge bg-warning text-dark">
+                      {footPlayers.pending_insurance || 0} trámites seguro
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <h6 className="fw-bold text-uppercase small text-muted mb-2 tracking-wide">
                 Productos más solicitados en la jornada
@@ -421,7 +454,7 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {canteen.topProducts?.length === 0 ? (
+                    {footballData.topProducts?.length === 0 ? (
                       <tr>
                         <td
                           colSpan="3"
@@ -431,7 +464,7 @@ export default function AdminDashboard() {
                         </td>
                       </tr>
                     ) : (
-                      canteen.topProducts.map((p, idx) => (
+                      (footballData.topProducts || []).map((p, idx) => (
                         <tr key={idx}>
                           <td className="ps-3 fw-semibold text-dark">
                             {p.name}
