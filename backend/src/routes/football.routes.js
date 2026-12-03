@@ -33,4 +33,16 @@ router.post("/expenses/close", (req, res, next) =>
   footballController.closeExpensesSession(req, res, next),
 );
 
+router.get("/tournaments", footballController.getTournaments);
+router.post("/tournaments", footballController.createTournament);
+router.delete("/tournaments/:id", footballController.deleteTournament);
+router.post(
+  "/tournaments/:id/players",
+  footballController.addPlayerToTournament,
+);
+router.delete(
+  "/tournaments/:id/players/:playerId",
+  footballController.removePlayerFromTournament,
+);
+
 module.exports = router;

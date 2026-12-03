@@ -18,6 +18,11 @@ import {
   getFootballExpenses,
   createFootballExpense,
   closeFootballExpenses,
+  getFootballTournaments,
+  createFootballTournament,
+  deleteFootballTournament,
+  addPlayerToFootballTournament,
+  removePlayerFromFootballTournament,
 } from "../../service/football.service";
 import { useToast } from "../../hooks/useToast";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
@@ -57,8 +62,24 @@ export default function AdminFutbol() {
     birthDate: "",
     phone: "",
     division: "primera",
+    transferType: "fichado",
+    transferClub: "",
+    loanUntil: "",
     insuranceStatus: "pendiente_alta",
     insuranceValidUntil: "",
+    notes: "",
+  });
+
+  // Pases y Listas por Torneo
+  const [tournaments, setTournaments] = useState([]);
+  const [selectedTournamentId, setSelectedTournamentId] = useState(null);
+  const [playerToAddId, setPlayerToAddId] = useState("");
+  const [jerseyNumberInput, setJerseyNumberInput] = useState("");
+  const [showTournamentModal, setShowTournamentModal] = useState(false);
+  const [tournamentForm, setTournamentForm] = useState({
+    name: "",
+    season: new Date().getFullYear().toString(),
+    maxPlayers: 30,
     notes: "",
   });
 
@@ -75,17 +96,27 @@ export default function AdminFutbol() {
 
   const loadAllData = useCallback(async () => {
     try {
-      const [prodData, salesData, playersData, expensesData] =
+      const [prodData, salesData, playersData, expensesData, tournamentsData] =
         await Promise.all([
           getCanteenProducts(),
           getCanteenSales(),
           getFootballPlayers(),
           getFootballExpenses(),
+          getFootballTournaments().catch(() => []),
         ]);
       setProducts(prodData || []);
       setSales(salesData || []);
       setPlayers(playersData || []);
       setExpenses(expensesData || []);
+      const tList = tournamentsData || [];
+      setTournaments(tList);
+      if (tList.length > 0) {
+        setSelectedTournamentId((prev) =>
+          tList.some((t) => t.id === prev) ? prev : tList[0].id,
+        );
+      } else {
+        setSelectedTournamentId(null);
+      }
     } catch (error) {
       console.error("Error cargando datos de Fútbol:", error);
     } finally {
@@ -173,7 +204,7 @@ export default function AdminFutbol() {
 
   const formatDate = (dateStr) => {
     if (!dateStr) return "-";
-    const parts = dateStr.split("T")[0].split("-");
+    const parts = String(dateStr).split("T")[0].split("-");
     return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
   };
 
@@ -378,6 +409,9 @@ export default function AdminFutbol() {
       birthDate: "",
       phone: "",
       division: "primera",
+      transferType: "fichado",
+      transferClub: "",
+      loanUntil: "",
       insuranceStatus: "pendiente_alta",
       insuranceValidUntil: "",
       notes: "",
@@ -394,6 +428,9 @@ export default function AdminFutbol() {
       birthDate: player.birth_date ? player.birth_date.split("T")[0] : "",
       phone: player.phone || "",
       division: player.division || "primera",
+      transferType: player.transfer_type || "fichado",
+      transferClub: player.transfer_club || "",
+      loanUntil: player.loan_until ? player.loan_until.split("T")[0] : "",
       insuranceStatus: player.insurance_status || "pendiente_alta",
       insuranceValidUntil: player.insurance_valid_until
         ? player.insurance_valid_until.split("T")[0]
@@ -406,11 +443,22 @@ export default function AdminFutbol() {
   const handlePlayerSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        ...playerForm,
+        transferClub:
+          playerForm.transferType === "prestamo"
+            ? playerForm.transferClub.trim() || null
+            : null,
+        loanUntil:
+          playerForm.transferType === "prestamo" && playerForm.loanUntil
+            ? playerForm.loanUntil
+            : null,
+      };
       if (editingPlayer) {
-        await updateFootballPlayer(editingPlayer.id, playerForm);
+        await updateFootballPlayer(editingPlayer.id, payload);
         addToast("Ficha del jugador actualizada", "success");
       } else {
-        await createFootballPlayer(playerForm);
+        await createFootballPlayer(payload);
         addToast("Jugador incorporado al plantel", "success");
       }
       setShowPlayerModal(false);
@@ -420,6 +468,196 @@ export default function AdminFutbol() {
     }
   };
 
+  const handleQuickTransferChange = async (player, newType) => {
+    try {
+      await updateFootballPlayer(player.id, {
+        ...player,
+        firstName: player.first_name,
+        lastName: player.last_name,
+        birthDate: player.birth_date ? player.birth_date.split("T")[0] : null,
+        transferType: newType,
+        transferClub:
+          newType === "prestamo" ? player.transfer_club || null : null,
+        loanUntil:
+          newType === "prestamo" && player.loan_until
+            ? player.loan_until.split("T")[0]
+            : null,
+        insuranceValidUntil: player.insurance_valid_until
+          ? player.insurance_valid_until.split("T")[0]
+          : null,
+      });
+      setPlayers((prev) =>
+        prev.map((p) =>
+          p.id === player.id
+            ? {
+                ...p,
+                transfer_type: newType,
+                transfer_club: newType === "prestamo" ? p.transfer_club : null,
+                loan_until: newType === "prestamo" ? p.loan_until : null,
+              }
+            : p,
+        ),
+      );
+      addToast(
+        newType === "prestamo"
+          ? "Jugador marcado como A Préstamo"
+          : "Jugador marcado como Fichado",
+        "success",
+      );
+    } catch {
+      addToast("Error al actualizar el tipo de pase", "error");
+    }
+  };
+
+  const handleCreateTournament = async (e) => {
+    e.preventDefault();
+    try {
+      const created = await createFootballTournament(tournamentForm);
+      setShowTournamentModal(false);
+      setTournamentForm({
+        name: "",
+        season: new Date().getFullYear().toString(),
+        maxPlayers: 30,
+        notes: "",
+      });
+      await loadAllData();
+      if (created?.id) setSelectedTournamentId(created.id);
+      addToast("Torneo / lista creado con éxito", "success");
+    } catch (err) {
+      addToast(err.response?.data?.message || "Error al crear torneo", "error");
+    }
+  };
+
+  const handleDeleteTournament = async (id) => {
+    if (!window.confirm("¿Eliminar este torneo y su lista de jugadores?"))
+      return;
+    try {
+      await deleteFootballTournament(id);
+      loadAllData();
+      addToast("Torneo eliminado", "success");
+    } catch {
+      addToast("Error al eliminar torneo", "error");
+    }
+  };
+
+  const handleAddPlayerToTournament = async (e) => {
+    e.preventDefault();
+    if (!selectedTournamentId || !playerToAddId) return;
+    try {
+      await addPlayerToFootballTournament(selectedTournamentId, {
+        playerId: Number(playerToAddId),
+        jerseyNumber: jerseyNumberInput ? Number(jerseyNumberInput) : null,
+      });
+      setPlayerToAddId("");
+      setJerseyNumberInput("");
+      loadAllData();
+      addToast("Jugador incorporado a la lista", "success");
+    } catch (err) {
+      addToast(
+        err.response?.data?.message || "No se pudo agregar a la lista",
+        "error",
+      );
+    }
+  };
+
+  const handleRemovePlayerFromTournament = async (tournamentId, playerId) => {
+    try {
+      await removePlayerFromFootballTournament(tournamentId, playerId);
+      loadAllData();
+      addToast("Jugador quitado de la lista", "success");
+    } catch {
+      addToast("Error al quitar jugador de la lista", "error");
+    }
+  };
+
+  const generateTournamentPDF = (tournament) => {
+    if (!tournament) return;
+    const doc = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    });
+    const now = new Date();
+    const fechaStr = now.toLocaleDateString("es-AR");
+
+    doc.setFontSize(15);
+    doc.setFont("helvetica", "bold");
+    doc.text(
+      `Club Deportivo Nogoyá - Lista de Buena Fe: ${tournament.name}`,
+      14,
+      15,
+    );
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(
+      `Temporada: ${tournament.season || "-"} | Convocados: ${(tournament.players || []).length} / ${tournament.max_players} | Emitido: ${fechaStr}`,
+      14,
+      21,
+    );
+
+    const rows = (tournament.players || []).map((p, idx) => [
+      idx + 1,
+      p.jersey_number ? `#${p.jersey_number}` : "-",
+      `${p.last_name}, ${p.first_name}`,
+      p.dni || "-",
+      formatDate(p.birth_date),
+      p.division === "sub23" ? "Sub-23" : "Primera",
+      p.transfer_type === "prestamo"
+        ? `A préstamo${p.transfer_club ? ` (${p.transfer_club})` : ""}`
+        : "Fichado",
+      p.transfer_type === "prestamo" && p.loan_until
+        ? formatDate(p.loan_until)
+        : "-",
+    ]);
+
+    autoTable(doc, {
+      startY: 25,
+      head: [
+        [
+          "#",
+          "Cam.",
+          "Apellido y Nombre",
+          "DNI",
+          "F. Nac.",
+          "División",
+          "Pase / Vínculo",
+          "Vto. Préstamo",
+        ],
+      ],
+      body:
+        rows.length > 0
+          ? rows
+          : [
+              [
+                "-",
+                "-",
+                "Sin jugadores cargados en esta lista",
+                "-",
+                "-",
+                "-",
+                "-",
+                "-",
+              ],
+            ],
+      styles: { fontSize: 8, cellPadding: 2 },
+      headStyles: {
+        fillColor: [20, 20, 20],
+        textColor: 255,
+        fontStyle: "bold",
+      },
+    });
+
+    const safeName = tournament.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gi, "_")
+      .replace(/^_|_$/g, "");
+    doc.save(
+      `Lista_${safeName || "Torneo"}_${now.toISOString().split("T")[0]}.pdf`,
+    );
+    addToast(`PDF de "${tournament.name}" descargado`, "success");
+  };
+
   const handleQuickInsuranceChange = async (player, newStatus) => {
     try {
       await updateFootballPlayer(player.id, {
@@ -427,6 +665,9 @@ export default function AdminFutbol() {
         firstName: player.first_name,
         lastName: player.last_name,
         birthDate: player.birth_date ? player.birth_date.split("T")[0] : null,
+        transferType: player.transfer_type || "fichado",
+        transferClub: player.transfer_club || null,
+        loanUntil: player.loan_until ? player.loan_until.split("T")[0] : null,
         insuranceStatus: newStatus,
         insuranceValidUntil: player.insurance_valid_until
           ? player.insurance_valid_until.split("T")[0]
@@ -486,6 +727,18 @@ export default function AdminFutbol() {
       insuranceFilter === "todos" || p.insurance_status === insuranceFilter;
     return matchesSearch && matchesDiv && matchesIns;
   });
+
+  const activeTournament =
+    tournaments.find((t) => t.id === selectedTournamentId) ||
+    tournaments[0] ||
+    null;
+
+  const assignedPlayerIds = new Set(
+    (activeTournament?.players || []).map((p) => p.player_id),
+  );
+  const availablePlayersForTournament = players.filter(
+    (p) => !assignedPlayerIds.has(p.id),
+  );
 
   const pendientesAlta = players.filter(
     (p) => p.insurance_status === "pendiente_alta",
@@ -594,6 +847,16 @@ export default function AdminFutbol() {
                 {pendientesAlta + pendientesBaja} trámites
               </span>
             )}
+          </button>
+        </li>
+        <li className="nav-item">
+          <button
+            className={`nav-link fw-bold ${
+              activeTab === "pases_listas" ? "active text-dark" : "text-muted"
+            }`}
+            onClick={() => setActiveTab("pases_listas")}
+          >
+            Pases y Listas por Torneo
           </button>
         </li>
         <li className="nav-item">
@@ -842,6 +1105,7 @@ export default function AdminFutbol() {
                     <th className="ps-3">Jugador</th>
                     <th>DNI / F. Nac</th>
                     <th>División</th>
+                    <th>Pase</th>
                     <th>Estado Seguro Social</th>
                     <th>Cobertura hasta</th>
                     <th>Observaciones</th>
@@ -853,7 +1117,7 @@ export default function AdminFutbol() {
                     <LoadingSpinner message="Cargando plantel..." />
                   ) : filteredPlayers.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="text-center py-5 text-muted">
+                      <td colSpan="8" className="text-center py-5 text-muted">
                         No hay jugadores registrados con ese filtro.
                       </td>
                     </tr>
@@ -887,6 +1151,30 @@ export default function AdminFutbol() {
                                 ? "Sub-23"
                                 : "Primera"}
                             </span>
+                          </td>
+                          <td className="small">
+                            <span
+                              className={`badge ${
+                                player.transfer_type === "prestamo"
+                                  ? "bg-info text-dark"
+                                  : "bg-dark"
+                              }`}
+                            >
+                              {player.transfer_type === "prestamo"
+                                ? "A Préstamo"
+                                : "Fichado"}
+                            </span>
+                            {player.transfer_type === "prestamo" && (
+                              <div
+                                className="text-muted mt-1"
+                                style={{ fontSize: "11px" }}
+                              >
+                                {player.transfer_club || "Sin club"}
+                                {player.loan_until
+                                  ? ` · hasta ${formatDate(player.loan_until)}`
+                                  : ""}
+                              </div>
+                            )}
                           </td>
                           <td>
                             <span className={`badge ${badge.cls}`}>
@@ -947,7 +1235,258 @@ export default function AdminFutbol() {
         </div>
       )}
 
-      {/* ==================== TAB 3: GASTOS OPERATIVOS ==================== */}
+      {/* ==================== TAB 3: PASES Y LISTAS POR TORNEO ==================== */}
+      {activeTab === "pases_listas" && (
+        <div>
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-2">
+            <div className="d-flex flex-wrap gap-2">
+              {tournaments.map((t) => {
+                const count = (t.players || []).length;
+                const isSelected = activeTournament?.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`btn btn-sm fw-bold ${
+                      isSelected ? "btn-dark" : "btn-outline-dark"
+                    }`}
+                    onClick={() => setSelectedTournamentId(t.id)}
+                  >
+                    {t.name}{" "}
+                    <span className="badge bg-light text-dark ms-1">
+                      {count}/{t.max_players}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm fw-bold px-3"
+              onClick={() => setShowTournamentModal(true)}
+            >
+              + Nuevo Torneo / Lista
+            </button>
+          </div>
+
+          {!activeTournament ? (
+            <div className="card border-0 shadow-sm p-5 text-center bg-white text-muted">
+              <p className="mb-3">
+                Todavía no hay torneos cargados (ej. Copa, Torneo Libertad,
+                Campeonato).
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-dark btn-sm fw-bold"
+                  onClick={() => setShowTournamentModal(true)}
+                >
+                  Crear primer torneo
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="card border-0 shadow-sm p-4 bg-white">
+              <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center border-bottom pb-3 mb-3 gap-2">
+                <div>
+                  <h5 className="fw-bold mb-1">
+                    {activeTournament.name}{" "}
+                    {activeTournament.season && (
+                      <span className="text-muted fs-6 fw-normal">
+                        ({activeTournament.season})
+                      </span>
+                    )}
+                  </h5>
+                  <small className="text-muted">
+                    Cupo utilizado:{" "}
+                    <strong>
+                      {(activeTournament.players || []).length} /{" "}
+                      {activeTournament.max_players}
+                    </strong>{" "}
+                    jugadores
+                    {activeTournament.notes
+                      ? ` · ${activeTournament.notes}`
+                      : ""}
+                  </small>
+                </div>
+
+                <div className="d-flex gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-success btn-sm fw-bold"
+                    onClick={() => generateTournamentPDF(activeTournament)}
+                  >
+                    Descargar PDF Lista
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm"
+                    onClick={() => handleDeleteTournament(activeTournament.id)}
+                  >
+                    Eliminar Torneo
+                  </button>
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleAddPlayerToTournament}
+                className="row g-2 align-items-end mb-4"
+              >
+                <div className="col-12 col-md-7">
+                  <label className="form-label small fw-bold">
+                    Agregar jugador del plantel a esta lista
+                  </label>
+                  <select
+                    className="form-select form-select-sm"
+                    value={playerToAddId}
+                    onChange={(e) => setPlayerToAddId(e.target.value)}
+                    disabled={
+                      (activeTournament.players || []).length >=
+                      activeTournament.max_players
+                    }
+                  >
+                    <option value="">Seleccionar jugador...</option>
+                    {availablePlayersForTournament.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.last_name}, {p.first_name} — DNI {p.dni} (
+                        {p.transfer_type === "prestamo"
+                          ? "A préstamo"
+                          : "Fichado"}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-6 col-md-2">
+                  <label className="form-label small fw-bold">Camiseta</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    placeholder="Ej: 9"
+                    className="form-control form-control-sm"
+                    value={jerseyNumberInput}
+                    onChange={(e) => setJerseyNumberInput(e.target.value)}
+                  />
+                </div>
+                <div className="col-6 col-md-3">
+                  <button
+                    type="submit"
+                    className="btn btn-dark btn-sm fw-bold w-100"
+                    disabled={
+                      !playerToAddId ||
+                      (activeTournament.players || []).length >=
+                        activeTournament.max_players
+                    }
+                  >
+                    + Sumar a Lista
+                  </button>
+                </div>
+              </form>
+
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                  <thead className="table-light small text-uppercase">
+                    <tr>
+                      <th>Cam.</th>
+                      <th>Jugador</th>
+                      <th>DNI / Nac.</th>
+                      <th>División</th>
+                      <th>Tipo de Pase</th>
+                      <th>Vto. Préstamo</th>
+                      <th className="text-end">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(activeTournament.players || []).length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan="7"
+                          className="text-center py-4 text-muted small"
+                        >
+                          Todavía no hay jugadores asignados a{" "}
+                          {activeTournament.name}.
+                        </td>
+                      </tr>
+                    ) : (
+                      (activeTournament.players || []).map((tp) => (
+                        <tr key={tp.player_id}>
+                          <td className="fw-bold">
+                            {tp.jersey_number ? `#${tp.jersey_number}` : "-"}
+                          </td>
+                          <td className="fw-bold">
+                            {tp.last_name}, {tp.first_name}
+                          </td>
+                          <td className="small">
+                            <div>DNI: {tp.dni}</div>
+                            <div className="text-muted">
+                              Nac: {formatDate(tp.birth_date)}
+                            </div>
+                          </td>
+                          <td>
+                            <span className="badge bg-light text-dark border text-uppercase">
+                              {tp.division === "sub23" ? "Sub-23" : "Primera"}
+                            </span>
+                          </td>
+                          <td>
+                            <select
+                              className="form-select form-select-sm w-auto py-0"
+                              value={tp.transfer_type || "fichado"}
+                              onChange={(e) =>
+                                handleQuickTransferChange(
+                                  {
+                                    ...tp,
+                                    id: tp.player_id,
+                                  },
+                                  e.target.value,
+                                )
+                              }
+                            >
+                              <option value="fichado">Fichado</option>
+                              <option value="prestamo">A préstamo</option>
+                            </select>
+                            {tp.transfer_type === "prestamo" &&
+                              tp.transfer_club && (
+                                <div
+                                  className="text-muted mt-1"
+                                  style={{ fontSize: "11px" }}
+                                >
+                                  Club: {tp.transfer_club}
+                                </div>
+                              )}
+                          </td>
+                          <td className="small">
+                            {tp.transfer_type === "prestamo" && tp.loan_until
+                              ? formatDate(tp.loan_until)
+                              : "-"}
+                          </td>
+                          <td className="text-end">
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm py-0 px-2"
+                              onClick={() =>
+                                handleRemovePlayerFromTournament(
+                                  activeTournament.id,
+                                  tp.player_id,
+                                )
+                              }
+                            >
+                              Quitar
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 4: GASTOS OPERATIVOS ==================== */}
       {activeTab === "gastos" && (
         <div className="card border-0 shadow-sm overflow-hidden bg-white">
           <div className="table-responsive">
@@ -1000,6 +1539,119 @@ export default function AdminFutbol() {
         </div>
       )}
 
+      {/* ==================== MODAL NUEVO TORNEO / LISTA ==================== */}
+      {showTournamentModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0,0,0,0.6)", zIndex: 1050 }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow">
+              <div className="modal-header bg-black text-white">
+                <h5 className="modal-title fw-bold">
+                  Nuevo Torneo / Lista de Buena Fe
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setShowTournamentModal(false)}
+                ></button>
+              </div>
+              <form onSubmit={handleCreateTournament}>
+                <div className="modal-body p-4">
+                  <div className="row g-3">
+                    <div className="col-8">
+                      <label className="form-label small fw-bold">
+                        Nombre del Torneo / Copa *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ej: Copa, Torneo Libertad, Campeonato"
+                        className="form-control form-control-sm"
+                        value={tournamentForm.name}
+                        onChange={(e) =>
+                          setTournamentForm({
+                            ...tournamentForm,
+                            name: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-4">
+                      <label className="form-label small fw-bold">
+                        Cupo Máximo *
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="200"
+                        required
+                        className="form-control form-control-sm"
+                        value={tournamentForm.maxPlayers}
+                        onChange={(e) =>
+                          setTournamentForm({
+                            ...tournamentForm,
+                            maxPlayers: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold">
+                        Temporada / Año
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej: 2026 / Apertura"
+                        className="form-control form-control-sm"
+                        value={tournamentForm.season}
+                        onChange={(e) =>
+                          setTournamentForm({
+                            ...tournamentForm,
+                            season: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold">
+                        Observaciones
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej: Lista oficial liga"
+                        className="form-control form-control-sm"
+                        value={tournamentForm.notes}
+                        onChange={(e) =>
+                          setTournamentForm({
+                            ...tournamentForm,
+                            notes: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer bg-light">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => setShowTournamentModal(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn btn-sm btn-dark fw-bold">
+                    Crear Torneo
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ==================== MODAL ALTA / EDICIÓN JUGADOR ==================== */}
       {showPlayerModal && (
         <div
@@ -1013,7 +1665,7 @@ export default function AdminFutbol() {
                 <h5 className="modal-title fw-bold">
                   {editingPlayer
                     ? "Editar Jugador"
-                    : "Alta de Jugador (Seguro Social)"}
+                    : "Alta de Jugador (Seguro Social y Pase)"}
                 </h5>
                 <button
                   type="button"
@@ -1120,6 +1772,61 @@ export default function AdminFutbol() {
                         }
                       />
                     </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold">
+                        Tipo de Pase *
+                      </label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={playerForm.transferType}
+                        onChange={(e) =>
+                          setPlayerForm({
+                            ...playerForm,
+                            transferType: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="fichado">Fichado</option>
+                        <option value="prestamo">A préstamo</option>
+                      </select>
+                    </div>
+                    {playerForm.transferType === "prestamo" && (
+                      <>
+                        <div className="col-6">
+                          <label className="form-label small fw-bold">
+                            Club de Origen / Préstamo
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej: Libertad"
+                            className="form-control form-control-sm"
+                            value={playerForm.transferClub}
+                            onChange={(e) =>
+                              setPlayerForm({
+                                ...playerForm,
+                                transferClub: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="col-6">
+                          <label className="form-label small fw-bold">
+                            Vencimiento Préstamo
+                          </label>
+                          <input
+                            type="date"
+                            className="form-control form-control-sm"
+                            value={playerForm.loanUntil}
+                            onChange={(e) =>
+                              setPlayerForm({
+                                ...playerForm,
+                                loanUntil: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </>
+                    )}
                     <div className="col-6">
                       <label className="form-label small fw-bold">
                         Estado Seguro Social

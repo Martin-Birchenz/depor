@@ -186,6 +186,70 @@ class FootballController {
       next(error);
     }
   }
+
+  async getTournaments(req, res, next) {
+    try {
+      const data = await footballRepository.getAllTournaments();
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async createTournament(req, res, next) {
+    try {
+      const { name, season, maxPlayers, notes } = req.body;
+      if (!name || !String(name).trim()) {
+        return res
+          .status(400)
+          .json({ message: "El nombre del torneo es obligatorio" });
+      }
+      const created = await footballRepository.createTournament({
+        name,
+        season,
+        maxPlayers,
+        notes,
+      });
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async deleteTournament(req, res, next) {
+    try {
+      await footballRepository.deleteTournament(req.params.id);
+      res.json({ message: "Torneo eliminado" });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async addPlayerToTournament(req, res, next) {
+    try {
+      const { playerId, jerseyNumber } = req.body;
+      await footballRepository.addPlayerToTournament(
+        req.params.id,
+        playerId,
+        jerseyNumber,
+      );
+      res.status(201).json({ message: "Jugador agregado a la lista" });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async removePlayerFromTournament(req, res, next) {
+    try {
+      await footballRepository.removePlayerFromTournament(
+        req.params.id,
+        req.params.playerId,
+      );
+      res.json({ message: "Jugador quitado de la lista" });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = new FootballController();
