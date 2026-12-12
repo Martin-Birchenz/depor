@@ -6,6 +6,7 @@ const {
   pendingMigrations,
 } = require("./src/config/migrations.js");
 const { initCronJobs } = require("./src/services/cron.service.js");
+const settings = require("./src/services/settings.service.js");
 
 const PORT = process.env.PORT || 3000;
 
@@ -51,6 +52,9 @@ async function startServer() {
         );
       }
     }
+
+    // Configuración del club (precios, cupos) en memoria.
+    await settings.load();
 
     app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);

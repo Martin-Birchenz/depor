@@ -1,5 +1,56 @@
 # Registro de cambios
 
+## Bloque 2 — Temporada de verano: pileta libre, colonia y configuración (2026-12-12)
+
+Verificado con `npm test` (11 pruebas) y `npm run test:db` (18 pruebas) contra
+MariaDB local con la estructura de producción, y recorriendo las pantallas en
+el navegador.
+
+### Configuración desde el panel (nuevo: Configuración)
+- Cuota social, pileta (temporada, horario, abonos y precios), colonia (fechas,
+  edades, precios, cupos por turno) y reglas de turnos (seña %, horas de
+  cancelación). Antes la cuota era una variable del servidor.
+- Los precios iniciales de pileta y colonia son **de ejemplo**. Hasta que se
+  active "Precios confirmados", la web los muestra como "a confirmar" y no se
+  vende online. La venta en ventanilla funciona igual.
+
+### Pileta libre (nuevo: Pileta, rol `pileta`)
+- Abonos configurables: entrada diaria, pack de 10, mensual y temporada.
+- **Precio de socio automático por DNI**: titular o integrante de un grupo
+  familiar con la cuota al día. Al socio con cuota vencida se le avisa.
+- Compra online con Mercado Pago: el abono se activa al acreditarse el pago y
+  la persona recibe un código con QR. Si no paga en 24 h, se anula solo.
+- Ventanilla: venta cobrada en el momento (efectivo, transferencia, débito,
+  crédito, QR de Mercado Pago).
+- Control de ingreso con lector de QR o DNI: descuenta entradas, el reingreso
+  del mismo día no descuenta, muestra la foto si es socio.
+- Resumen del día: personas que ingresaron y caja por medio de pago.
+
+### Colonia
+- Cupo por turno: con el turno completo la inscripción queda en **lista de
+  espera**.
+- Precio de socio verificado por DNI del chico o del adulto (antes alcanzaba
+  con tildar "soy socio"). Control de edad.
+- Pago online opcional: al acreditarse, la vacante queda confirmada.
+- Panel: ocupación por turno, estado de pago y botón "Registrar pago" (no
+  permite cobrar dos veces).
+- Las inscripciones hechas desde el panel quedan confirmadas, como antes.
+
+### Cobros genéricos
+- Tabla `charges` y un único flujo de Mercado Pago para todo lo que no es
+  cuota social (pileta, colonia; preparado para señas y cursos). Idempotente:
+  el mismo pago nunca se aplica dos veces.
+- Listado para conciliar: `GET /api/payments/charges`.
+
+### Para desplegar
+1. Backup de la base.
+2. `npm run migrate` (aplica la 002: tablas `club_settings`, `charges`,
+   `pool_passes`, `pool_entries`; columnas `amount` y `charge_id` en
+   `camp_registrations`; estado `lista_espera`; rol `pileta`).
+3. Crear el usuario del personal de pileta con el rol `pileta`.
+4. En el panel > Configuración: cargar precios reales y activar
+   "Precios confirmados".
+
 ## Bloque 1 — Seguridad, Mercado Pago y errores críticos (2026-12-12)
 
 Cada punto se verificó con pruebas automáticas (`npm test` y `npm run test:db`)

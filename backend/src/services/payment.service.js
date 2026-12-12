@@ -6,6 +6,7 @@ const { paymentClient } = require("../config/mercadopago.js");
 const memberRepository = require("../repositories/member.repository.js");
 const paymentRepository = require("../repositories/payment.repository.js");
 const { monthlyFeeFor, normalizePaymentMonths } = require("../utils/fees.js");
+const chargeService = require("./charge.service.js");
 
 const REF_PREFIX = "member_fee";
 
@@ -72,6 +73,15 @@ async function processMercadoPagoPayment(paymentId) {
   if (await paymentRepository.isMercadoPagoPaymentProcessed(paymentId)) {
     return { processed: true, alreadyProcessed: true };
   }
+  const known = await chargeService.findByMercadoPagoId(paymentId);
+  if (known) {
+    return {
+      processed: true,
+      alreadyProcessed: true,
+      chargeId: known.id,
+      kind: known.kind,
+    };
+  }
 
   const payment = await paymentClient.get({ id: String(paymentId) });
   if (!payment) return { processed: false, reason: "not_found" };
@@ -80,18 +90,42 @@ async function processMercadoPagoPayment(paymentId) {
     return { processed: false, status: payment.status };
   }
 
-  const ref = parseExternalReference(payment.external_reference);
-  if (!ref) {
-    // Pago aprobado que no corresponde a una cuota (p. ej. otro cobro de la
-    // misma cuenta): no se toca nada.
-    return { processed: false, reason: "not_member_fee" };
-  }
-
   if (payment.currency_id && payment.currency_id !== "ARS") {
     console.error(
       `[MP] Pago ${paymentId} en moneda inesperada ${payment.currency_id}`,
     );
     return { processed: false, reason: "currency" };
+  }
+
+  // Cobros genéricos (pileta, colonia, ...).
+  const chargeRef = chargeService.parseExternalReference(
+    payment.external_reference,
+  );
+  if (chargeRef) {
+    const result = await chargeService.markPaid(chargeRef.chargeId, {
+      source: "mercadopago",
+      mpPaymentId: String(paymentId),
+      amountPaid: Number(payment.transaction_amount) || 0,
+    });
+    if (result.duplicate) return { processed: true, alreadyProcessed: true };
+    if (!result.alreadyPaid) {
+      console.log(
+        `[MP] Pago ${paymentId} acreditado al cobro ${chargeRef.chargeId} (${result.charge.kind}).`,
+      );
+    }
+    return {
+      processed: true,
+      alreadyProcessed: Boolean(result.alreadyPaid),
+      chargeId: chargeRef.chargeId,
+      kind: result.charge.kind,
+    };
+  }
+
+  const ref = parseExternalReference(payment.external_reference);
+  if (!ref) {
+    // Pago aprobado que no corresponde a una cuota ni a un cobro del sistema
+    // (p. ej. otro cobro de la misma cuenta): no se toca nada.
+    return { processed: false, reason: "not_member_fee" };
   }
 
   const member = await memberRepository.findById(ref.memberId);

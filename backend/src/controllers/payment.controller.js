@@ -2,13 +2,15 @@ const { preferenceClient } = require("../config/mercadopago.js");
 const memberRepository = require("../repositories/member.repository.js");
 const paymentRepository = require("../repositories/payment.repository.js");
 const paymentService = require("../services/payment.service.js");
+const chargeService = require("../services/charge.service.js");
 const {
   monthlyFeeFor,
   membersInPlan,
   normalizePaymentMonths,
   ALLOWED_PAYMENT_MONTHS,
 } = require("../utils/fees.js");
-const { todayAR, toDateStr } = require("../utils/dates.js");
+const { toDateStr } = require("../utils/dates.js");
+const { isMemberUpToDate } = require("../utils/membership.js");
 
 // La consulta es pública (cualquiera puede probar números de socio), así que
 // se devuelven los datos mínimos para que la persona se reconozca: nombre,
@@ -21,14 +23,6 @@ function maskDni(dni) {
 function maskLastName(lastName) {
   const clean = String(lastName || "").trim();
   return clean ? `${clean[0].toUpperCase()}.` : "";
-}
-
-function isMemberUpToDate(member, today = todayAR()) {
-  if (member.category === "honorario") return true;
-  if (member.status === "debtor" || member.status === "inactive") return false;
-  const paidUntil = toDateStr(member.paid_until);
-  if (paidUntil) return paidUntil >= today;
-  return member.status === "active";
 }
 
 function trimUrl(url) {
@@ -209,10 +203,15 @@ class PaymentController {
         return res.status(400).json({ message: "Falta paymentId" });
       }
       const result = await paymentService.processMercadoPagoPayment(paymentId);
+      const charge =
+        result.processed && result.chargeId
+          ? await chargeService.publicSummary(result.chargeId)
+          : null;
       return res.status(200).json({
         processed: Boolean(result.processed),
         status: result.status || (result.processed ? "approved" : "unknown"),
         paidUntil: result.paidUntil || null,
+        charge,
       });
     } catch (error) {
       console.error("Error confirmando retorno MP:", error?.message || error);
@@ -260,7 +259,7 @@ class PaymentController {
       const result = await paymentService.processMercadoPagoPayment(paymentId);
       const messages = {
         not_member_fee:
-          "El pago existe pero no corresponde a una cuota social.",
+          "El pago existe pero no corresponde a ningún cobro del sistema.",
         member_not_found: "El pago corresponde a un socio que ya no existe.",
         not_found: "No se encontró ese pago en Mercado Pago.",
       };
@@ -268,10 +267,12 @@ class PaymentController {
         ...result,
         message: result.alreadyProcessed
           ? "Ese pago ya estaba acreditado."
-          : result.processed
-            ? `Pago acreditado. La cuota vence el ${result.paidUntil}.`
-            : messages[result.reason] ||
-              `El pago no está aprobado (estado: ${result.status || "desconocido"}).`,
+          : result.processed && result.chargeId
+            ? "Pago acreditado al cobro correspondiente."
+            : result.processed
+              ? `Pago acreditado. La cuota vence el ${result.paidUntil}.`
+              : messages[result.reason] ||
+                `El pago no está aprobado (estado: ${result.status || "desconocido"}).`,
       });
     } catch (error) {
       if (error?.status === 404 || error?.cause?.status === 404) {

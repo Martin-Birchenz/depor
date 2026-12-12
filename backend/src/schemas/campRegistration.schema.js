@@ -29,21 +29,30 @@ const createCampRegistrationSchema = z.object({
     .nullable()
     .or(z.literal("")),
   dni: z.string().trim().max(20).optional().nullable(),
+  // DNI del adulto responsable: si es socio al día, corresponde precio de socio.
+  guardianDni: z.string().trim().max(20).optional().nullable(),
   shift: z.enum(["mañana", "tarde"]).default("mañana"),
   isMember: z.boolean().optional().default(false),
   medicalNotes: z.string().max(255).optional().nullable(),
 });
 
 const updateCampRegistrationStatusSchema = z.object({
-  status: z.enum(["pendiente", "confirmado", "baja"], {
+  status: z.enum(["pendiente", "confirmado", "baja", "lista_espera"], {
     errorMap: () => ({
-      message:
-        "Status must be one of the following values: pendiente, confirmado, baja",
+      message: "El estado debe ser: pendiente, confirmado, baja o lista_espera",
     }),
   }),
 });
 
+const campPaymentSchema = z.object({
+  paymentMethod: z
+    .enum(["efectivo", "transferencia", "debito", "credito", "mercadopago_qr"])
+    .default("efectivo"),
+  amount: z.coerce.number().min(0).max(100000000),
+});
+
 module.exports = {
+  campPaymentSchema,
   createCampRegistrationSchema,
   updateCampRegistrationStatusSchema,
 };
