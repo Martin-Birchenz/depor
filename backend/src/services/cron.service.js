@@ -5,6 +5,20 @@ const emailService = require("./email.service.js");
 const { monthlyFeeFor: getMemberFee } = require("../utils/fees.js");
 
 const initCronJobs = () => {
+  // 0. Cada 15 minutos: vencer cobros online no pagados (libera abonos de
+  // pileta pendientes).
+  cron.schedule("*/15 * * * *", async () => {
+    try {
+      const chargeService = require("./charge.service.js");
+      const n = await chargeService.expirePending();
+      if (n) console.log(`[CRON] Cobros online vencidos: ${n}`);
+    } catch (error) {
+      if (error.code !== "ER_NO_SUCH_TABLE") {
+        console.error("[CRON] Error al vencer cobros:", error.message);
+      }
+    }
+  });
+
   // 1. Verificación diaria de cuotas vencidas según fecha individual paid_until (00:05 AM hora Argentina)
   cron.schedule(
     "5 0 * * *",

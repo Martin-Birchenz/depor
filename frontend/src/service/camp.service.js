@@ -16,3 +16,16 @@ export const updateCampRegistrationStatus = async (id, status) => {
   });
   return response.data.data;
 };
+
+export const getCampAvailability = async () => {
+  const response = await api.get("/camp-registrations/availability");
+  return response.data.data;
+};
+
+export const registerCampPayment = async (id, payment) => {
+  const response = await api.post(
+    `/camp-registrations/${id}/payments`,
+    payment,
+  );
+  return response.data.data;
+};

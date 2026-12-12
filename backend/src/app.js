@@ -90,6 +90,8 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/communication", communicationRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/pool", require("./routes/pool.routes.js"));
+app.use("/api/settings", require("./routes/settings.routes.js"));
 
 app.use("/api", (req, res) => {
   res.status(404).json({ status: "error", message: "Ruta no encontrada" });

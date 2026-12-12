@@ -3,6 +3,8 @@ import {
   getCampRegistrations,
   updateCampRegistrationStatus,
   registerCampParticipant,
+  getCampAvailability,
+  registerCampPayment,
 } from "../../service/camp.service";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import { useToast } from "../../hooks/useToast";
@@ -32,10 +34,22 @@ export default function AdminColonia() {
     medicalNotes: "",
   });
 
+  // Cupos por turno y cobro en el club
+  const [availability, setAvailability] = useState([]);
+  const [paymentReg, setPaymentReg] = useState(null);
+  const [paymentForm, setPaymentForm] = useState({
+    amount: "",
+    paymentMethod: "efectivo",
+  });
+
   const loadData = useCallback(async () => {
     try {
-      const data = await getCampRegistrations();
+      const [data, avail] = await Promise.all([
+        getCampRegistrations(),
+        getCampAvailability().catch(() => []),
+      ]);
       setRegistrations(data || []);
+      setAvailability(avail || []);
     } catch (error) {
       console.error("Error al cargar colonia:", error);
       addToast("Error al cargar listado de la colonia", "error");
@@ -62,6 +76,32 @@ export default function AdminColonia() {
     } catch (error) {
       addToast("Error al actualizar el estado", "error");
       console.error("Error:", error);
+    }
+  };
+
+  const openPayment = (reg) => {
+    setPaymentReg(reg);
+    setPaymentForm({ amount: reg.amount ?? "", paymentMethod: "efectivo" });
+  };
+
+  const handlePaymentSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await registerCampPayment(paymentReg.idcamp_registrations, {
+        amount: Number(paymentForm.amount),
+        paymentMethod: paymentForm.paymentMethod,
+      });
+      addToast("Pago registrado: vacante confirmada", "success");
+      setPaymentReg(null);
+      loadData();
+    } catch (error) {
+      addToast(
+        error.response?.data?.message || "No se pudo registrar el pago",
+        "error",
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -168,6 +208,7 @@ export default function AdminColonia() {
               <option value="todos">Todos los estados</option>
               <option value="confirmado">Confirmados</option>
               <option value="pendiente">Pendientes</option>
+              <option value="lista_espera">Lista de espera</option>
               <option value="baja">Bajas</option>
             </select>
           </div>
@@ -176,6 +217,28 @@ export default function AdminColonia() {
           </div>
         </div>
       </div>
+
+      {availability.length > 0 && (
+        <div className="row g-3 mb-3">
+          {availability.map((t) => (
+            <div className="col-6 col-md-3" key={t.clave}>
+              <div className="card border-0 shadow-sm p-3">
+                <div className="small text-muted">{t.nombre}</div>
+                <div className="fw-bold fs-5">
+                  {t.ocupados} / {t.cupo}
+                </div>
+                <div
+                  className={`small ${t.disponibles > 0 ? "text-success" : "text-danger"}`}
+                >
+                  {t.disponibles > 0
+                    ? `${t.disponibles} vacantes`
+                    : "Completo: nuevas inscripciones a lista de espera"}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="card border-0 shadow-sm overflow-hidden bg-white">
         <div className="table-responsive">
@@ -228,7 +291,11 @@ export default function AdminColonia() {
                         <div className="text-muted small">
                           Nac:{" "}
                           {birthDate
-                            ? new Date(birthDate).toLocaleDateString("es-AR")
+                            ? String(birthDate)
+                                .slice(0, 10)
+                                .split("-")
+                                .reverse()
+                                .join("/")
                             : "-"}
                         </div>
                       </td>
@@ -277,15 +344,39 @@ export default function AdminColonia() {
                               ? "bg-success"
                               : status === "baja"
                                 ? "bg-danger"
-                                : "bg-warning text-dark"
+                                : status === "lista_espera"
+                                  ? "bg-info text-dark"
+                                  : "bg-warning text-dark"
                           }`}
                         >
                           {status === "confirmado"
-                            ? "Confirmado (Apto OK)"
+                            ? "Confirmado"
                             : status === "baja"
                               ? "Baja / Cancelado"
-                              : "Pendiente Doc/Pago"}
+                              : status === "lista_espera"
+                                ? "Lista de espera"
+                                : "Pendiente"}
                         </span>
+                        <div className="small mt-1">
+                          {reg.payment_status === "pagado" ? (
+                            <span className="text-success">
+                              Pagado $
+                              {Number(reg.amount_paid || 0).toLocaleString(
+                                "es-AR",
+                              )}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-link btn-sm p-0"
+                              onClick={() => openPayment(reg)}
+                            >
+                              {reg.amount
+                                ? `Sin pagar ($${Number(reg.amount).toLocaleString("es-AR")}) · Registrar pago`
+                                : "Registrar pago"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="text-end pe-4">
                         <select
@@ -297,6 +388,7 @@ export default function AdminColonia() {
                         >
                           <option value="pendiente">Pendiente</option>
                           <option value="confirmado">Confirmar</option>
+                          <option value="lista_espera">Lista de espera</option>
                           <option value="baja">Dar de baja</option>
                         </select>
                       </td>
@@ -520,6 +612,98 @@ export default function AdminColonia() {
                 </div>
               </form>
             </div>
+          </div>
+        </div>
+      )}
+      {paymentReg && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="camp-payment-title"
+          style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <form
+              className="modal-content border-0 shadow"
+              onSubmit={handlePaymentSubmit}
+            >
+              <div className="modal-header bg-black text-white">
+                <h5 className="modal-title fw-bold" id="camp-payment-title">
+                  Registrar pago · {paymentReg.minor_full_name}
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  aria-label="Cerrar"
+                  onClick={() => setPaymentReg(null)}
+                />
+              </div>
+              <div className="modal-body p-4">
+                <div className="row g-3">
+                  <div className="col-6">
+                    <label
+                      className="form-label small fw-bold"
+                      htmlFor="camp-pay-amount"
+                    >
+                      Importe ($)
+                    </label>
+                    <input
+                      id="camp-pay-amount"
+                      type="number"
+                      min="0"
+                      required
+                      className="form-control"
+                      value={paymentForm.amount}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          amount: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label
+                      className="form-label small fw-bold"
+                      htmlFor="camp-pay-method"
+                    >
+                      Medio
+                    </label>
+                    <select
+                      id="camp-pay-method"
+                      className="form-select"
+                      value={paymentForm.paymentMethod}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          paymentMethod: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="efectivo">Efectivo</option>
+                      <option value="transferencia">Transferencia</option>
+                      <option value="debito">Débito</option>
+                      <option value="credito">Crédito</option>
+                      <option value="mercadopago_qr">Mercado Pago (QR)</option>
+                    </select>
+                  </div>
+                </div>
+                <p className="small text-muted mt-3 mb-0">
+                  Al registrar el pago la vacante queda confirmada.
+                </p>
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="submit"
+                  className="btn btn-dark fw-bold"
+                  disabled={submitting}
+                >
+                  {submitting ? "Registrando..." : "Registrar pago"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

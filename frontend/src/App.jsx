@@ -40,6 +40,10 @@ const AdminPelotaPaleta = lazy(
   () => import("./pages/admin/AdminPelotaPaleta.jsx"),
 );
 const AdminSalon = lazy(() => import("./pages/admin/AdminSalon.jsx"));
+const AdminPileta = lazy(() => import("./pages/admin/AdminPileta.jsx"));
+const AdminConfiguracion = lazy(
+  () => import("./pages/admin/AdminConfiguracion.jsx"),
+);
 
 function PublicLayout() {
   return (
@@ -71,6 +75,7 @@ export default function App() {
               <Route path="/indumentaria" element={<Indumentaria />} />
               <Route path="/socios" element={<Socios />} />
               <Route path="/colonia" element={<Colonia />} />
+              <Route path="/pileta" element={<Colonia initialTab="libre" />} />
               <Route path="/historia" element={<Historia />} />
               <Route path="/deportes" element={<Deportes />} />
               <Route path="/contacto" element={<Contacto />} />
@@ -91,6 +96,20 @@ export default function App() {
                   <Route path="/admin" element={<Dashboard />} />
                   <Route path="/admin/socios" element={<AdminSocios />} />
                   <Route path="/admin/colonia" element={<AdminColonia />} />
+                  <Route
+                    path="/admin/configuracion"
+                    element={<AdminConfiguracion />}
+                  />
+                </Route>
+
+                <Route
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={["admin", "secretaria", "pileta"]}
+                    />
+                  }
+                >
+                  <Route path="/admin/pileta" element={<AdminPileta />} />
                 </Route>
 
                 <Route

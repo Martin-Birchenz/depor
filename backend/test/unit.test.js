@@ -128,3 +128,44 @@ test("normalizeTime", () => {
   assert.equal(normalizeTime("25:00"), null);
   assert.equal(normalizeTime("abc"), null);
 });
+
+test("colonia: edad al inicio de la colonia", () => {
+  const { ageAt } = require("../src/services/campRegistration.service.js");
+  assert.equal(ageAt("2018-05-10", "2027-01-05"), 8);
+  assert.equal(ageAt("2018-01-05", "2027-01-05"), 9);
+  assert.equal(ageAt("06/01/2018", "2027-01-05"), 8);
+  assert.equal(ageAt("cualquier cosa", "2027-01-05"), null);
+});
+
+test("pileta: vigencia de abonos", () => {
+  const {
+    computeValidity,
+    generateCode,
+  } = require("../src/services/pool.service.js");
+  const season = {
+    temporada_inicio: "2027-01-02",
+    temporada_fin: "2027-03-15",
+  };
+  // Comprado antes de la temporada: arranca el primer día.
+  assert.deepEqual(
+    computeValidity({ dias_validez: 30 }, season, "2026-12-12"),
+    {
+      validFrom: "2027-01-02",
+      validUntil: "2027-01-31",
+    },
+  );
+  // Mensual que pasaría el fin de temporada: se recorta.
+  assert.deepEqual(
+    computeValidity({ dias_validez: 30 }, season, "2027-03-01"),
+    {
+      validFrom: "2027-03-01",
+      validUntil: "2027-03-15",
+    },
+  );
+  // Sin días (temporada, pack): hasta fin de temporada.
+  assert.equal(
+    computeValidity({ dias_validez: null }, season, "2027-02-01").validUntil,
+    "2027-03-15",
+  );
+  assert.match(generateCode(), /^[2-9A-HJKMNP-Z]{8}$/);
+});

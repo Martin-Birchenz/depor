@@ -3,7 +3,12 @@
 
 const ALLOWED_PAYMENT_MONTHS = [1, 3, 6, 12, 24];
 
+// Prioridad: valor cargado en el panel (Configuración) > variable
+// VALOR_CUOTA_SOCIO del servidor > 5000.
 function getBaseMonthlyFee() {
+  const { getCached } = require("../services/settings.service.js");
+  const fromPanel = Number(getCached("cuota_social")?.monto);
+  if (Number.isFinite(fromPanel) && fromPanel > 0) return fromPanel;
   const value = Number(process.env.VALOR_CUOTA_SOCIO);
   return Number.isFinite(value) && value > 0 ? value : 5000;
 }

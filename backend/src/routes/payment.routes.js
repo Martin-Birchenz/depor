@@ -42,6 +42,34 @@ router.post("/webhook", paymentController.handleWebhook);
 
 // --- Administración ---
 router.get("/", authenticate, authorize([]), paymentController.listPayments);
+// Cobros de pileta, colonia, etc. (caja)
+router.get("/charges", authenticate, authorize([]), async (req, res, next) => {
+  try {
+    const chargeService = require("../services/charge.service.js");
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const { kind, status, from, to } = req.query;
+    const rows = await chargeService.list({
+      kind: [
+        "pool_pass",
+        "camp",
+        "reservation_deposit",
+        "course",
+        "other",
+      ].includes(kind)
+        ? kind
+        : null,
+      status: ["pendiente", "pagado", "cancelado", "vencido"].includes(status)
+        ? status
+        : null,
+      from: dateRe.test(from || "") ? from : null,
+      to: dateRe.test(to || "") ? to : null,
+    });
+    return res.status(200).json({ status: "success", data: rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post(
   "/reconcile",
   authenticate,
