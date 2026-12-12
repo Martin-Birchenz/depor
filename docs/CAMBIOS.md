@@ -1,5 +1,32 @@
 # Registro de cambios
 
+## Pileta como sección única (2026-12-12)
+
+Colonia, cursos de natación y pileta libre son parte de la pileta: ahora
+están agrupados así en la web y en el panel.
+
+### Web pública
+- Un solo ítem **Pileta** en el menú (antes había Colonia, Pileta y Cursos).
+- Página con portada (foto de la pileta, temporada y horario) y tres
+  pestañas con dirección propia: `/pileta/colonia`, `/pileta/cursos` y
+  `/pileta/libre`. En el celular las tres entran en pantalla.
+- Las direcciones viejas (`/colonia`, `/cursos`) redirigen a la nueva
+  sección conservando los datos de vuelta de Mercado Pago.
+- Las tarjetas de deportes (Inicio y Deportes) ahora llevan a Pileta o a
+  Turnos.
+- Ajustes visuales: sin línea de temporada repetida y recuadro de colonia
+  sin espacio vacío.
+
+### Panel
+- Un solo ítem **Pileta** con tres secciones: Colonia de verano, Cursos de
+  natación y Pileta libre (antes eran tres ítems separados).
+- El rol `pileta` gestiona las tres (incluye inscribir en colonia como
+  confirmado y gestionar cursos); el rol `cursos` (profesores) ve solo
+  Cursos. Administración y secretaría, todo.
+- Corrección: los usuarios `pileta` y `cursos` podían quedar en un bucle de
+  redirecciones al entrar a una página sin permiso.
+- Los cursos se cargan como "Natación" por defecto ("Tipo de curso").
+
 ## Funcionamiento sin Mercado Pago (2026-12-12)
 
 Mientras el club no tenga la cuenta de Mercado Pago (sin

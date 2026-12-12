@@ -24,7 +24,7 @@ const getRedirectPathByRole = (role) => {
     case "pileta":
       return "/admin/pileta";
     case "cursos":
-      return "/admin/cursos";
+      return "/admin/pileta/cursos";
     case "adminBirchenz":
     default:
       return "/admin";

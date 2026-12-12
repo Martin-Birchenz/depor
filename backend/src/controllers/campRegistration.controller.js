@@ -5,7 +5,10 @@ const { STAFF_ROLES } = require("../middlewares/role.middleware");
 class CampRegistrationController {
   async create(req, res, next) {
     try {
-      const isStaff = Boolean(req.user && STAFF_ROLES.includes(req.user.role));
+      // El personal de pileta inscribe como secretaría (queda confirmado).
+      const isStaff = Boolean(
+        req.user && [...STAFF_ROLES, "pileta"].includes(req.user.role),
+      );
       const registration = await campRegistrationService.register(req.body, {
         isStaff,
       });

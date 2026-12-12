@@ -371,3 +371,73 @@ test(
     );
   },
 );
+
+test(
+  "pileta: su personal gestiona colonia y cursos; los profesores solo cursos",
+  opts,
+  async () => {
+    const pileta = await login("t-pileta@test.local");
+    assert.equal(
+      (await api("GET", "/camp-registrations", { token: pileta })).status,
+      200,
+    );
+    assert.equal((await api("GET", "/courses", { token: pileta })).status, 200);
+    assert.equal(
+      (await api("GET", "/camp-registrations", { token: tokens.cursos }))
+        .status,
+      403,
+    );
+    assert.equal(
+      (await api("GET", "/pool/passes", { token: tokens.cursos })).status,
+      403,
+    );
+
+    // Inscripción a colonia hecha por el personal de pileta: queda confirmada.
+    const r = await api("POST", "/camp-registrations", {
+      token: pileta,
+      body: {
+        minorFullName: "TEST Pileta Staff",
+        minorBirthDate: "2018-05-10",
+        guardianName: "Adulto",
+        guardianPhone: "3435000000",
+        shift: "tarde",
+      },
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.data.data.status, "confirmado");
+    await pool.query(
+      "DELETE FROM camp_registrations WHERE minor_full_name = 'TEST Pileta Staff'",
+    );
+  },
+);
+
+test(
+  "cursos: el pago online vuelve a la sección Pileta > Cursos",
+  opts,
+  async () => {
+    const created = await api("POST", "/courses", {
+      token: tokens.cursos,
+      body: {
+        name: "TEST Retorno",
+        discipline: "Natación",
+        capacity: 5,
+        monthly_fee: 1000,
+        member_monthly_fee: 800,
+      },
+    });
+    const mp = mockMercadoPago();
+    try {
+      const res = await api("POST", `/courses/${created.data.data.id}/enroll`, {
+        body: student({ dni: "80000099" }),
+      });
+      assert.equal(res.status, 201);
+      assert.equal(mp.created.length, 1);
+      assert.match(
+        mp.created[0].back_urls.success,
+        /\/pileta\/cursos\?mp=retorno$/,
+      );
+    } finally {
+      mp.restore();
+    }
+  },
+);

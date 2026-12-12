@@ -4,10 +4,8 @@ import {
   enrollPublic,
   getPendingFees,
   payFeeOnline,
-} from "../../service/course.service";
-import { useMercadoPagoReturn } from "../../hooks/useMercadoPagoReturn";
-import { getPublicSettings } from "../../service/settings.service";
-import { money } from "../../utils/dates";
+} from "../../../service/course.service";
+import { money } from "../../../utils/dates";
 
 const MONTHS = [
   "enero",
@@ -297,19 +295,13 @@ function PayFees() {
   );
 }
 
-export default function Cursos() {
+// Cursos de natación (y otras actividades de pileta).
+export default function CursosSection({ config }) {
   const [courses, setCourses] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [enrolling, setEnrolling] = useState(null);
   const [done, setDone] = useState(null);
-  const [mpReturn] = useMercadoPagoReturn();
-  const [onlinePayments, setOnlinePayments] = useState(false);
-
-  useEffect(() => {
-    getPublicSettings()
-      .then((s) => setOnlinePayments(Boolean(s.pagos_online)))
-      .catch(() => setOnlinePayments(false));
-  }, []);
+  const onlinePayments = Boolean(config?.pagos_online);
 
   useEffect(() => {
     getPublicCourses()
@@ -318,104 +310,80 @@ export default function Cursos() {
   }, []);
 
   return (
-    <div className="py-5 bg-light min-vh-100">
-      <div className="container text-center mb-4">
-        <h1 className="section-title mb-2">Cursos y escuelitas</h1>
-        <p className="lead text-muted mx-auto" style={{ maxWidth: 650 }}>
-          Actividades para chicos y grandes. Inscribite online y elegí tu
-          horario.
-        </p>
-      </div>
+    <>
+      {done && (
+        <div className="alert alert-success">
+          {done.status === "lista_espera"
+            ? `El curso ${done.course} está completo: quedaste en lista de espera. Te avisamos si se libera un lugar.`
+            : `¡Listo! Inscripción a ${done.course} registrada${done.firstFee ? `. La cuota de este mes (${money(done.firstFee)}) se paga en el club o desde esta página` : ""}.`}
+        </div>
+      )}
 
-      <div className="container" style={{ maxWidth: 1000 }}>
-        {mpReturn?.phase === "approved" && (
-          <div className="alert alert-success">¡Pago acreditado! Gracias.</div>
-        )}
-        {mpReturn?.phase === "confirming" && (
-          <div className="alert alert-info">Confirmando el pago...</div>
-        )}
-        {["failed", "pending", "unconfirmed"].includes(mpReturn?.phase) && (
-          <div className="alert alert-warning">
-            {mpReturn.phase === "failed"
-              ? "El pago no se completó. Podés intentarlo de nuevo."
-              : "El pago todavía no se acreditó. Se acredita solo cuando Mercado Pago lo apruebe."}
-          </div>
-        )}
-        {done && (
-          <div className="alert alert-success">
-            {done.status === "lista_espera"
-              ? `El curso ${done.course} está completo: quedaste en lista de espera. Te avisamos si se libera un lugar.`
-              : `¡Listo! Inscripción a ${done.course} registrada${done.firstFee ? `. La cuota de este mes (${money(done.firstFee)}) se paga en el club o desde esta página` : ""}.`}
-          </div>
-        )}
+      {loadError && (
+        <div className="alert alert-light border text-center">
+          No pudimos cargar los cursos. Probá más tarde.
+        </div>
+      )}
+      {courses && courses.length === 0 && (
+        <div className="alert alert-light border text-center">
+          Todavía no hay cursos publicados. Consultá en el club.
+        </div>
+      )}
 
-        {loadError && (
-          <div className="alert alert-light border text-center">
-            No pudimos cargar los cursos. Probá más tarde.
-          </div>
-        )}
-        {courses && courses.length === 0 && (
-          <div className="alert alert-light border text-center">
-            Todavía no hay cursos publicados. Consultá en el club.
-          </div>
-        )}
-
-        <div className="row g-3">
-          {courses?.map((c) => (
-            <div className="col-12 col-md-6 col-lg-4" key={c.id}>
-              <div className="card h-100 border-0 shadow-sm p-3">
-                <span className="small text-uppercase text-muted fw-bold">
-                  {c.discipline}
-                </span>
-                <h2 className="h5 fw-bold mb-1">{c.name}</h2>
-                {c.description && <p className="small mb-2">{c.description}</p>}
-                <ul className="list-unstyled small mb-3">
-                  {c.schedule && <li>🕒 {c.schedule}</li>}
-                  {c.age_range && <li>👥 {c.age_range}</li>}
-                  {c.coach_name && <li>Profe: {c.coach_name}</li>}
-                </ul>
-                <div className="d-flex justify-content-between small">
-                  <span>Socios</span>
-                  <strong className="text-success">
-                    {money(c.member_monthly_fee)}/mes
-                  </strong>
-                </div>
-                <div className="d-flex justify-content-between small mb-3">
-                  <span>No socios</span>
-                  <strong>{money(c.monthly_fee)}/mes</strong>
-                </div>
-                <div className="mt-auto">
-                  <p
-                    className={`small mb-2 ${c.available > 0 ? "text-success" : "text-warning"}`}
-                  >
-                    {c.available > 0
-                      ? `${c.available} lugares disponibles`
-                      : "Completo: lista de espera"}
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-dark btn-sm fw-bold w-100"
-                    onClick={() => setEnrolling(c)}
-                  >
-                    {c.available > 0
-                      ? "Inscribirme"
-                      : "Anotarme en lista de espera"}
-                  </button>
-                </div>
+      <div className="row g-3">
+        {courses?.map((c) => (
+          <div className="col-12 col-md-6 col-lg-4" key={c.id}>
+            <div className="card h-100 border-0 shadow-sm p-3">
+              <span className="small text-uppercase text-muted fw-bold">
+                {c.discipline}
+              </span>
+              <h3 className="h5 fw-bold mb-1">{c.name}</h3>
+              {c.description && <p className="small mb-2">{c.description}</p>}
+              <ul className="list-unstyled small mb-3">
+                {c.schedule && <li>🕒 {c.schedule}</li>}
+                {c.age_range && <li>👥 {c.age_range}</li>}
+                {c.coach_name && <li>Profe: {c.coach_name}</li>}
+              </ul>
+              <div className="d-flex justify-content-between small">
+                <span>Socios</span>
+                <strong className="text-success">
+                  {money(c.member_monthly_fee)}/mes
+                </strong>
+              </div>
+              <div className="d-flex justify-content-between small mb-3">
+                <span>No socios</span>
+                <strong>{money(c.monthly_fee)}/mes</strong>
+              </div>
+              <div className="mt-auto">
+                <p
+                  className={`small mb-2 ${c.available > 0 ? "text-success" : "text-warning"}`}
+                >
+                  {c.available > 0
+                    ? `${c.available} lugares disponibles`
+                    : "Completo: lista de espera"}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-dark btn-sm fw-bold w-100"
+                  onClick={() => setEnrolling(c)}
+                >
+                  {c.available > 0
+                    ? "Inscribirme"
+                    : "Anotarme en lista de espera"}
+                </button>
               </div>
             </div>
-          ))}
-        </div>
-
-        {onlinePayments ? (
-          <PayFees />
-        ) : (
-          <p className="small text-muted text-center mt-4">
-            Las cuotas de los cursos se pagan en el club.
-          </p>
-        )}
+          </div>
+        ))}
       </div>
 
+      {onlinePayments ? (
+        <PayFees />
+      ) : (
+        <p className="small text-muted text-center mt-4">
+          Las cuotas de los cursos se pagan en el club.
+        </p>
+      )}
       {enrolling && (
         <EnrollModal
           course={enrolling}
@@ -429,6 +397,6 @@ export default function Cursos() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }

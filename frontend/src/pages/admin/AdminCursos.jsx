@@ -24,7 +24,7 @@ const errorText = (err, fallback) =>
 
 const EMPTY_COURSE = {
   name: "",
-  discipline: "",
+  discipline: "Natación",
   coach_name: "",
   description: "",
   schedule: "",
@@ -146,20 +146,20 @@ function CourseModal({ course, onClose, onSaved }) {
             id="co-name"
             required
             className="form-control"
-            placeholder="Ej: Natación infantil"
+            placeholder="Ej: Natación infantil inicial"
             value={form.name}
             onChange={set("name")}
           />
         </div>
         <div className="col-md-6">
           <label className="form-label small fw-bold" htmlFor="co-disc">
-            Disciplina
+            Tipo de curso
           </label>
           <input
             id="co-disc"
             required
             className="form-control"
-            placeholder="Ej: Natación"
+            placeholder="Ej: Natación, Aquagym"
             value={form.discipline}
             onChange={set("discipline")}
           />
@@ -709,10 +709,10 @@ export default function AdminCursos() {
   const current = selected ? courses.find((c) => c.id === selected) : null;
 
   return (
-    <div className="container-fluid py-4">
+    <div>
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
-          <h2 className="fw-bold mb-1">Cursos y escuelitas</h2>
+          <h2 className="h4 fw-bold mb-1">Cursos de natación</h2>
           <span className="text-muted small">
             Cobrado este mes: <strong>{money(totals.collected)}</strong> ·
             pendiente: <strong>{money(totals.pending)}</strong>
@@ -739,8 +739,8 @@ export default function AdminCursos() {
 
       {courses.length === 0 ? (
         <div className="card border-0 shadow-sm p-4 text-center text-muted">
-          Todavía no hay cursos. Creá el primero (natación, tenis, escuelita de
-          fútbol, patín...).
+          Todavía no hay cursos. Creá el primero (por ejemplo, natación
+          infantil, perfeccionamiento o aquagym).
         </div>
       ) : (
         <div className="row g-3 mb-4">

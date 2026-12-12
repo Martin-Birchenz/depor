@@ -144,7 +144,10 @@ class CampRegistrationService {
     if (chargeId) {
       const charge = await chargeService.findById(chargeId);
       try {
-        checkoutUrl = await chargeService.createCheckout(charge, "/colonia");
+        checkoutUrl = await chargeService.createCheckout(
+          charge,
+          "/pileta/colonia",
+        );
       } catch (error) {
         // La vacante queda reservada; se puede pagar en el club.
         console.error("No se pudo crear el pago de colonia:", error.message);

@@ -484,10 +484,10 @@ export default function AdminPileta() {
   ];
 
   return (
-    <div className="container-fluid py-4">
+    <div>
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
         <div>
-          <h2 className="fw-bold mb-1">Pileta libre</h2>
+          <h2 className="h4 fw-bold mb-1">Pileta libre</h2>
           <span className="text-muted small">
             Control de ingreso, venta de abonos y caja del día
           </span>

@@ -355,7 +355,7 @@ async function createFeeCheckout(feeId, { dni = null } = {}) {
       payerEmail: fee.email,
     }));
   const charge = await chargeService.findById(chargeId);
-  return chargeService.createCheckout(charge, "/cursos");
+  return chargeService.createCheckout(charge, "/pileta/cursos");
 }
 
 // Consulta pública por DNI: cuotas pendientes (datos mínimos).

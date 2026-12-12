@@ -78,32 +78,12 @@ export default function Navbar() {
             </li>
             <li className="nav-item">
               <NavLink
-                to="/colonia"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active text-white" : ""}`
-                }
-              >
-                Colonia
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
                 to="/pileta"
                 className={({ isActive }) =>
                   `nav-link ${isActive ? "active text-white" : ""}`
                 }
               >
                 Pileta
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink
-                to="/cursos"
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? "active text-white" : ""}`
-                }
-              >
-                Cursos
               </NavLink>
             </li>
             <li className="nav-item">
