@@ -42,6 +42,9 @@ const AdminPelotaPaleta = lazy(
 const AdminSalon = lazy(() => import("./pages/admin/AdminSalon.jsx"));
 const AdminPileta = lazy(() => import("./pages/admin/AdminPileta.jsx"));
 const AdminTurnero = lazy(() => import("./pages/admin/AdminTurnero.jsx"));
+const AdminCursos = lazy(() => import("./pages/admin/AdminCursos.jsx"));
+const Cursos = lazy(() => import("./pages/public/Cursos.jsx"));
+const Carnet = lazy(() => import("./pages/public/Carnet.jsx"));
 const AdminConfiguracion = lazy(
   () => import("./pages/admin/AdminConfiguracion.jsx"),
 );
@@ -77,6 +80,8 @@ export default function App() {
               <Route path="/socios" element={<Socios />} />
               <Route path="/colonia" element={<Colonia />} />
               <Route path="/pileta" element={<Colonia initialTab="libre" />} />
+              <Route path="/cursos" element={<Cursos />} />
+              <Route path="/carnet/:token" element={<Carnet />} />
               <Route path="/historia" element={<Historia />} />
               <Route path="/deportes" element={<Deportes />} />
               <Route path="/contacto" element={<Contacto />} />
@@ -128,6 +133,16 @@ export default function App() {
                   }
                 >
                   <Route path="/admin/turnero" element={<AdminTurnero />} />
+                </Route>
+
+                <Route
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={["admin", "secretaria", "cursos"]}
+                    />
+                  }
+                >
+                  <Route path="/admin/cursos" element={<AdminCursos />} />
                 </Route>
 
                 <Route

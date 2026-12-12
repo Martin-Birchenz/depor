@@ -5,6 +5,28 @@ const emailService = require("./email.service.js");
 const { monthlyFeeFor: getMemberFee } = require("../utils/fees.js");
 
 const initCronJobs = () => {
+  // Día 1 de cada mes a las 6:00: cuotas de cursos y escuelitas del mes.
+  cron.schedule(
+    "0 6 1 * *",
+    async () => {
+      try {
+        const courseService = require("./course.service.js");
+        const result = await courseService.generateMonthlyFees();
+        console.log(
+          `[CRON] Cuotas de cursos ${result.period}: ${result.created}`,
+        );
+      } catch (error) {
+        if (error.code !== "ER_NO_SUCH_TABLE") {
+          console.error(
+            "[CRON] Error al generar cuotas de cursos:",
+            error.message,
+          );
+        }
+      }
+    },
+    { timezone: "America/Argentina/Buenos_Aires" },
+  );
+
   // 0. Cada 15 minutos: vencer cobros online no pagados (libera abonos de
   // pileta pendientes).
   cron.schedule("*/15 * * * *", async () => {

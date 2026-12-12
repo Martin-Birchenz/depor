@@ -9,7 +9,7 @@
     "migrate": "node scripts/migrate.js",
     "migrate:status": "node scripts/migrate.js --status",
     "test": "node --test test/unit.test.js",
-    "test:db": "RUN_DB_TESTS=1 node --test test/integration.test.js test/pool-camp.test.js test/booking.test.js"
+    "test:db": "RUN_DB_TESTS=1 node --test test/integration.test.js test/pool-camp.test.js test/booking.test.js test/course-card.test.js"
   },
   "keywords": [],
   "author": "",

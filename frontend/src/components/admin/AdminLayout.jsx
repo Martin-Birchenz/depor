@@ -47,6 +47,11 @@ export default function AdminLayout() {
       ],
     },
     {
+      label: "Cursos",
+      to: "/admin/cursos",
+      roles: ["admin", "secretaria", "cursos"],
+    },
+    {
       label: "Pileta",
       to: "/admin/pileta",
       roles: ["admin", "secretaria", "pileta"],

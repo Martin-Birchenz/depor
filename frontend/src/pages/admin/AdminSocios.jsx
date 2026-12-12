@@ -15,6 +15,7 @@ import {
 import { useToast } from "../../hooks/useToast";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import MemberPaymentsModal from "../../components/admin/MemberPaymentsModal";
+import MemberCardModal from "../../components/admin/MemberCardModal";
 
 export default function AdminSocios() {
   const { addToast } = useToast();
@@ -37,6 +38,7 @@ export default function AdminSocios() {
 
   // Modal de cobro de cuota / historial de pagos
   const [paymentsMember, setPaymentsMember] = useState(null);
+  const [cardMember, setCardMember] = useState(null);
 
   // Modal Plan Adelantado
   const [showPlanModal, setShowPlanModal] = useState(false);
@@ -841,6 +843,14 @@ export default function AdminSocios() {
                             </button>
                             <button
                               type="button"
+                              className="btn btn-outline-dark btn-sm py-0 px-2"
+                              title="Carnet digital del socio"
+                              onClick={() => setCardMember(member)}
+                            >
+                              Carnet
+                            </button>
+                            <button
+                              type="button"
                               className="btn btn-outline-primary btn-sm py-0 px-2"
                               title="Cargar pago voluntario anticipado / aporte de obras"
                               onClick={() => openPlanModal(member)}
@@ -1499,6 +1509,14 @@ export default function AdminSocios() {
             </div>
           </div>
         </div>
+      )}
+
+      {cardMember && (
+        <MemberCardModal
+          member={cardMember}
+          addToast={addToast}
+          onClose={() => setCardMember(null)}
+        />
       )}
 
       {paymentsMember && (

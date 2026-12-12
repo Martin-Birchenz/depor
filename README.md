@@ -55,6 +55,7 @@ El proyecto está diseñado bajo una arquitectura desacoplada cliente-servidor:
 | **Fútbol** | `futbol` | Plantel, seguro, torneos, gastos y cantina. |
 | **Juveniles** | `juveniles` | Fútbol infantil: categorías y jugadores. |
 | **Pileta** | `pileta` | Pileta libre: venta de abonos y control de ingreso. |
+| **Cursos** | `cursos` | Cursos y escuelitas: inscriptos, cuotas y asistencia. |
 | **Tienda** | `tienda` | Gestión de indumentaria, talles y stock. |
 | **Disciplinas** | `tenis`, `padel`, `pelota_paleta`, `salon` | Control de canchas, turnos y reservas de la disciplina específica. |
 

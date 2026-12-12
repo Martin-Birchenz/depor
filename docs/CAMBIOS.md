@@ -1,5 +1,38 @@
 # Registro de cambios
 
+## Bloque 4 — Cursos y escuelitas, carnet digital (2026-12-12)
+
+Verificado con `npm test` (12 pruebas) y `npm run test:db` (30 pruebas) contra
+MariaDB local, y recorriendo las pantallas en el navegador.
+
+### Cursos y escuelitas (nuevo: página Cursos y panel Cursos, rol `cursos`)
+- Cualquier actividad: natación, tenis, escuelita de fútbol, patín, gimnasia.
+  Cada curso tiene profesor, horario, edades, cupo y cuota (socio/no socio).
+- Inscripción online o desde el panel. Con el cupo lleno queda en lista de
+  espera. Precio de socio verificado por DNI de quien cursa o del adulto.
+- **Cuotas mensuales automáticas**: el día 1 de cada mes (también con un
+  botón). Nunca se duplican. Al inscribirse se genera la del mes en curso.
+- Pago online con Mercado Pago (la primera cuota al inscribirse, y las
+  siguientes desde la web con el DNI) o cobro en el club.
+- Panel: inscriptos con estado de la cuota del mes y cuotas atrasadas,
+  pasar de lista de espera a activo (controla cupo), bajas (anula cuotas
+  futuras), asistencia por clase y resumen de cobranza del mes.
+- Los grupos de tenis existentes siguen funcionando igual. Se pueden pasar a
+  cursos cuando el club lo decida.
+
+### Carnet digital del socio
+- En Socios > **Carnet**: un enlace privado por socio para copiar o enviar
+  por WhatsApp. Se puede regenerar (el anterior deja de funcionar).
+- Muestra foto, número, categoría, grupo familiar y si la cuota está al día
+  en ese momento; no muestra DNI ni datos de contacto. Su QR lleva al mismo
+  enlace, así en la puerta se verifica el estado real.
+
+### Para desplegar
+1. Backup y `npm run migrate` (aplica la 004: tablas `courses`,
+   `course_enrollments`, `course_fees`, `course_attendance`; columna
+   `members.card_token`; rol `cursos`).
+2. Crear usuarios con rol `cursos` para los profesores.
+
 ## Bloque 3 — Turnero online (2026-12-12)
 
 Verificado con `npm test` (12 pruebas) y `npm run test:db` (25 pruebas) contra
