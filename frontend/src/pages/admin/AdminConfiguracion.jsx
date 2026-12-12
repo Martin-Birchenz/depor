@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { getSettings, updateSettings } from "../../service/settings.service";
+import {
+  getSettings,
+  updateSettings,
+  getPublicSettings,
+} from "../../service/settings.service";
 import { useToast } from "../../hooks/useToast";
 
 const errorText = (err) =>
@@ -69,6 +73,13 @@ export default function AdminConfiguracion() {
   const { addToast } = useToast();
   const [data, setData] = useState(null);
   const [saving, setSaving] = useState(null);
+  const [onlinePayments, setOnlinePayments] = useState(true);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((s) => setOnlinePayments(Boolean(s.pagos_online)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     getSettings()
@@ -122,6 +133,15 @@ export default function AdminConfiguracion() {
         Precios, cupos y temporadas que usan la web y el panel. Los cambios se
         aplican al guardar.
       </p>
+      {!onlinePayments && (
+        <div className="alert alert-info small">
+          <strong>Mercado Pago todavía no está configurado.</strong> Mientras
+          tanto la web no ofrece pagos online: abonos, colonia, cursos y turnos
+          se cobran en el club, y la seña de turnos no se pide. Todo lo demás
+          funciona igual. Cuando el club tenga la cuenta, se cargan las
+          credenciales en el servidor y los pagos online se activan solos.
+        </div>
+      )}
 
       <Section
         title="Cuota social"

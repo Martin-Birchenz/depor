@@ -72,6 +72,14 @@ function slotTimes(sportConfig) {
   return slots;
 }
 
+// La seña solo se cobra si hay Mercado Pago configurado; si no, el turno se
+// confirma y se paga entero en el club.
+function effectiveDepositPercent(config) {
+  return process.env.MERCADO_PAGO_ACCESS_TOKEN
+    ? Number(config.sena_porcentaje) || 0
+    : 0;
+}
+
 function priceFor(facility, minutes, isMember) {
   const hourly = Number(facility.default_price) || 0;
   const base = Math.round((hourly * minutes) / 60);
@@ -135,7 +143,7 @@ async function availability(sport, date) {
     sport,
     date,
     onlineEnabled: Boolean(config.reserva_online && sportConfig.online),
-    depositPercent: config.sena_porcentaje,
+    depositPercent: effectiveDepositPercent(config),
     cancellationHours: config.cancelacion_horas,
     maxDate: lastDay,
     duration: sportConfig.duracion,
@@ -173,7 +181,7 @@ async function quote({ facilityId, dni }) {
   const membership = dni ? await findMembershipByDni(dni) : null;
   const isMember = Boolean(membership?.upToDate);
   const price = priceFor(facility, sportConfig.duracion, isMember);
-  const deposit = Math.round((price * config.sena_porcentaje) / 100);
+  const deposit = Math.round((price * effectiveDepositPercent(config)) / 100);
   return {
     facility,
     sportConfig,

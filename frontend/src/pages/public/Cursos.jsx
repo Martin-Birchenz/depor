@@ -6,6 +6,7 @@ import {
   payFeeOnline,
 } from "../../service/course.service";
 import { useMercadoPagoReturn } from "../../hooks/useMercadoPagoReturn";
+import { getPublicSettings } from "../../service/settings.service";
 import { money } from "../../utils/dates";
 
 const MONTHS = [
@@ -302,6 +303,13 @@ export default function Cursos() {
   const [enrolling, setEnrolling] = useState(null);
   const [done, setDone] = useState(null);
   const [mpReturn] = useMercadoPagoReturn();
+  const [onlinePayments, setOnlinePayments] = useState(false);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((s) => setOnlinePayments(Boolean(s.pagos_online)))
+      .catch(() => setOnlinePayments(false));
+  }, []);
 
   useEffect(() => {
     getPublicCourses()
@@ -314,8 +322,8 @@ export default function Cursos() {
       <div className="container text-center mb-4">
         <h1 className="section-title mb-2">Cursos y escuelitas</h1>
         <p className="lead text-muted mx-auto" style={{ maxWidth: 650 }}>
-          Actividades para chicos y grandes. Inscribite online y pagá la cuota
-          con Mercado Pago.
+          Actividades para chicos y grandes. Inscribite online y elegí tu
+          horario.
         </p>
       </div>
 
@@ -399,7 +407,13 @@ export default function Cursos() {
           ))}
         </div>
 
-        <PayFees />
+        {onlinePayments ? (
+          <PayFees />
+        ) : (
+          <p className="small text-muted text-center mt-4">
+            Las cuotas de los cursos se pagan en el club.
+          </p>
+        )}
       </div>
 
       {enrolling && (

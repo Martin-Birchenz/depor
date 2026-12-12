@@ -310,7 +310,8 @@ export default function Colonia({ initialTab = "colonia" }) {
   };
 
   const shiftInfo = (clave) => availability.find((t) => t.clave === clave);
-  const campPayOnline = camp?.pago_online && camp?.precios_confirmados;
+  const campPayOnline =
+    config?.pagos_online && camp?.pago_online && camp?.precios_confirmados;
 
   return (
     <div className="py-5 bg-light min-vh-100">
@@ -396,7 +397,7 @@ export default function Colonia({ initialTab = "colonia" }) {
                         <span>No socio</span>
                         <strong>{money(a.precio_no_socio)}</strong>
                       </div>
-                      {pileta.venta_online ? (
+                      {pileta.venta_online && config.pagos_online ? (
                         <button
                           type="button"
                           className="btn btn-dark btn-sm fw-bold mt-auto"
@@ -424,7 +425,9 @@ export default function Colonia({ initialTab = "colonia" }) {
                   socio solo.
                 </li>
                 <li>
-                  Pagás con Mercado Pago y recibís tu abono con un código QR.
+                  {config?.pagos_online
+                    ? "Pagás con Mercado Pago y recibís tu abono con un código QR."
+                    : "Lo pagás en la pileta y recibís tu abono con un código QR."}
                 </li>
                 <li>En la entrada mostrás el QR o decís tu DNI.</li>
               </ol>

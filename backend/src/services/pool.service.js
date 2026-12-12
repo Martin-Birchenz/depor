@@ -124,6 +124,12 @@ async function sellPass(
 
   const q = await quote(input.tipo, dni);
   if (!staff) {
+    if (!process.env.MERCADO_PAGO_ACCESS_TOKEN && q.price > 0) {
+      throw httpError(
+        403,
+        "La compra online no está disponible por ahora. Comprá tu abono en la pileta.",
+      );
+    }
     if (!q.poolSettings.venta_online) {
       throw httpError(403, "La venta online de abonos no está habilitada.");
     }

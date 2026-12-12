@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## Funcionamiento sin Mercado Pago (2026-12-12)
+
+Mientras el club no tenga la cuenta de Mercado Pago (sin
+`MERCADO_PAGO_ACCESS_TOKEN` en el servidor), el sistema funciona completo y
+todo se cobra en el club:
+- La web no muestra botones de pago online (cuota, abonos, colonia, cursos).
+- La seña de turnos no se pide aunque esté configurada: el turno queda
+  confirmado y se paga en el club.
+- Configuración muestra un aviso. Al cargar las credenciales, los pagos
+  online se activan solos, sin tocar código.
+
 ## Bloque 4 — Cursos y escuelitas, carnet digital (2026-12-12)
 
 Verificado con `npm test` (12 pruebas) y `npm run test:db` (30 pruebas) contra

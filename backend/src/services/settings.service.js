@@ -283,6 +283,9 @@ async function update(section, value, userId = null) {
 async function getPublic() {
   const all = await getAll();
   return {
+    // Sin credenciales de Mercado Pago la web no ofrece pagos online: todo se
+    // cobra en el club.
+    pagos_online: Boolean(process.env.MERCADO_PAGO_ACCESS_TOKEN),
     pileta: {
       precios_confirmados: all.pileta.precios_confirmados,
       venta_online: all.pileta.venta_online,
