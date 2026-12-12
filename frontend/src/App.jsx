@@ -41,6 +41,7 @@ const AdminPelotaPaleta = lazy(
 );
 const AdminSalon = lazy(() => import("./pages/admin/AdminSalon.jsx"));
 const AdminPileta = lazy(() => import("./pages/admin/AdminPileta.jsx"));
+const AdminTurnero = lazy(() => import("./pages/admin/AdminTurnero.jsx"));
 const AdminConfiguracion = lazy(
   () => import("./pages/admin/AdminConfiguracion.jsx"),
 );
@@ -110,6 +111,23 @@ export default function App() {
                   }
                 >
                   <Route path="/admin/pileta" element={<AdminPileta />} />
+                </Route>
+
+                <Route
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={[
+                        "admin",
+                        "secretaria",
+                        "tenis",
+                        "padel",
+                        "pelota_paleta",
+                        "futbol",
+                      ]}
+                    />
+                  }
+                >
+                  <Route path="/admin/turnero" element={<AdminTurnero />} />
                 </Route>
 
                 <Route

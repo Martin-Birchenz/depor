@@ -62,7 +62,9 @@ async function createCharge(conn, data) {
       data.createdBy ?? null,
       data.status === "pagado"
         ? null
-        : utcString(Date.now() + PENDING_MINUTES * 60000),
+        : utcString(
+            Date.now() + (data.expiresMinutes || PENDING_MINUTES) * 60000,
+          ),
       data.status === "pagado" ? utcString(Date.now()) : null,
       data.status === "pagado" ? Number(data.amount) : null,
     ],
@@ -119,7 +121,11 @@ function trimUrl(url) {
  * Crea la preferencia de Checkout Pro para un cobro pendiente.
  * `returnPath` es la página pública a la que vuelve la persona (ej. /pileta).
  */
-async function createCheckout(charge, returnPath) {
+async function createCheckout(
+  charge,
+  returnPath,
+  { expiresMinutes = PENDING_MINUTES } = {},
+) {
   if (!process.env.MERCADO_PAGO_ACCESS_TOKEN) {
     throw httpError(503, "El pago online no está disponible en este momento.");
   }
@@ -151,7 +157,7 @@ async function createCheckout(charge, returnPath) {
     back_urls: { success: returnUrl, failure: returnUrl, pending: returnUrl },
     expires: true,
     expiration_date_to: new Date(
-      Date.now() + PENDING_MINUTES * 60000,
+      Date.now() + expiresMinutes * 60000,
     ).toISOString(),
   };
   if (frontendUrl.startsWith("https://")) body.auto_return = "approved";

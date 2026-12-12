@@ -35,6 +35,18 @@ export default function AdminLayout() {
       roles: ["admin", "secretaria"],
     },
     {
+      label: "Turnero",
+      to: "/admin/turnero",
+      roles: [
+        "admin",
+        "secretaria",
+        "tenis",
+        "padel",
+        "pelota_paleta",
+        "futbol",
+      ],
+    },
+    {
       label: "Pileta",
       to: "/admin/pileta",
       roles: ["admin", "secretaria", "pileta"],
