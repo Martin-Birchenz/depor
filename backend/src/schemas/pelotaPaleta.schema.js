@@ -37,8 +37,10 @@ const createBuffetSaleSchema = z.object({
       z.object({
         product_id: z.number().int().positive(),
         quantity: z.number().int().positive(),
-        unit_price: z.number().positive(),
-        subtotal: z.number().positive(),
+        // Se aceptan por compatibilidad pero se ignoran: el servidor usa el
+        // precio cargado en la base.
+        unit_price: z.number().optional(),
+        subtotal: z.number().optional(),
       }),
     )
     .min(1, "La venta debe incluir al menos un producto"),

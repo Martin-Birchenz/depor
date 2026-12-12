@@ -1,14 +1,16 @@
 const facilityService = require("../services/facility.service.js");
 const { sendSuccess } = require("../middlewares/responseHandler.js");
-const { ca } = require("zod/v4/locales");
 
 class FacilityController {
   async getAll(req, res, next) {
     try {
-      const { SportType, all } = req.query;
+      // Acepta ?sportType= (y ?SportType= por compatibilidad). Antes el
+      // filtro no se aplicaba por una diferencia de mayúsculas.
+      const sportType = req.query.sportType || req.query.SportType;
+      const { all } = req.query;
       const onlyActive = all !== "true";
       const facilities = await facilityService.getAllFacilities({
-        SportType,
+        sportType,
         onlyActive,
       });
       return sendSuccess(res, facilities, "Facilities found successfully", 200);

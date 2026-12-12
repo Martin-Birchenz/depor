@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const { todayAR } = require("../utils/dates.js");
 
 class MemberRepository {
   async getNextMemberNumber() {
@@ -215,51 +216,47 @@ class MemberRepository {
     return result.affectedRows > 0;
   }
 
-  async applyPrepaidPlan(id, { months, planName, amountPaid }) {
+  // Plan de pago adelantado: extiende el vencimiento y lo registra en el
+  // historial de pagos (antes no quedaba constancia del cobro).
+  async applyPrepaidPlan(
+    id,
+    { months, planName, amountPaid, createdBy = null },
+  ) {
+    const paymentRepository = require("./payment.repository.js");
     const member = await this.findById(id);
-    if (!member) throw new Error("Socio no encontrado");
+    if (!member) {
+      const error = new Error("Socio no encontrado");
+      error.statusCode = 404;
+      throw error;
+    }
 
-    const now = new Date();
-    let baseDate =
-      member.paid_until && new Date(member.paid_until) > now
-        ? new Date(member.paid_until)
-        : now;
-
-    baseDate.setMonth(baseDate.getMonth() + Number(months));
-    const year = baseDate.getFullYear();
-    const month = String(baseDate.getMonth() + 1).padStart(2, "0");
-    const day = String(baseDate.getDate()).padStart(2, "0");
-    const newPaidUntil = `${year}-${month}-${day}`;
+    const name = planName || "Plan Adelantado de Obras";
+    const result = await paymentRepository.creditMemberMonths({
+      memberId: Number(id),
+      months: Number(months),
+      amount: Number(amountPaid) || 0,
+      source: "plan_adelantado",
+      notes: name,
+      createdBy,
+    });
 
     const planDetail = {
-      planName: planName || "Plan Adelantado de Obras",
+      planName: name,
       monthsPrepaid: Number(months),
       amountPaid: Number(amountPaid) || 0,
       appliedAt: new Date().toISOString(),
-      paidUntil: newPaidUntil,
+      paidUntil: result.paidUntil,
     };
-
-    const query = `
-      UPDATE members 
-      SET status = 'active', 
-          paid_until = ?, 
-          prepaid_plan = ? 
-      WHERE idmembers = ?
-    `;
-
-    const [result] = await pool.execute(query, [
-      newPaidUntil,
-      JSON.stringify(planDetail),
-      id,
-    ]);
-    return { success: result.affectedRows > 0, paidUntil: newPaidUntil };
+    await pool.execute(
+      "UPDATE members SET prepaid_plan = ? WHERE idmembers = ?",
+      [JSON.stringify(planDetail), id],
+    );
+    return { success: true, paidUntil: result.paidUntil };
   }
 
   // Actualiza a deudores a quienes tienen paid_until vencido o NULL (excepto honorarios)
   async updateExpiredMemberships({ includeNullPaidUntil = true } = {}) {
-    const argDate = new Date().toLocaleDateString("en-CA", {
-      timeZone: "America/Argentina/Buenos_Aires",
-    });
+    const argDate = todayAR();
 
     let query;
     let params;
@@ -287,69 +284,6 @@ class MemberRepository {
 
     const [result] = await pool.execute(query, params);
     return result.affectedRows;
-  }
-
-  // Idempotencia de pagos Mercado Pago
-  async ensureMpPaymentsTable() {
-    const query = `
-      CREATE TABLE IF NOT EXISTS mp_processed_payments (
-        payment_id VARCHAR(100) PRIMARY KEY,
-        member_id INT NOT NULL,
-        months INT NOT NULL DEFAULT 1,
-        amount DECIMAL(10,2) DEFAULT 0,
-        processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `;
-    await pool.execute(query);
-  }
-
-  async isPaymentProcessed(paymentId) {
-    await this.ensureMpPaymentsTable();
-    const [rows] = await pool.execute(
-      `SELECT payment_id FROM mp_processed_payments WHERE payment_id = ? LIMIT 1`,
-      [String(paymentId)],
-    );
-    return rows.length > 0;
-  }
-
-  async recordProcessedPayment(paymentId, memberId, months, amount) {
-    await this.ensureMpPaymentsTable();
-    await pool.execute(
-      `INSERT IGNORE INTO mp_processed_payments (payment_id, member_id, months, amount) VALUES (?, ?, ?, ?)`,
-      [
-        String(paymentId),
-        Number(memberId),
-        Number(months),
-        Number(amount) || 0,
-      ],
-    );
-  }
-
-  async extendMonths(id, months = 1) {
-    const member = await this.findById(id);
-    if (!member) return false;
-
-    const now = new Date();
-    let baseDate =
-      member.paid_until && new Date(member.paid_until) > now
-        ? new Date(member.paid_until)
-        : now;
-
-    // Si estaba vencido o en NULL, cubrimos desde hoy hasta el fin de los meses abonados
-    baseDate.setMonth(baseDate.getMonth() + Number(months));
-    const year = baseDate.getFullYear();
-    const month = String(baseDate.getMonth() + 1).padStart(2, "0");
-    const day = String(baseDate.getDate()).padStart(2, "0");
-    const newPaidUntil = `${year}-${month}-${day}`;
-
-    const query = `
-      UPDATE members 
-      SET status = 'active', 
-          paid_until = ? 
-      WHERE idmembers = ?
-    `;
-    const [result] = await pool.execute(query, [newPaidUntil, id]);
-    return result.affectedRows > 0;
   }
 }
 

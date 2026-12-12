@@ -1,25 +1,7 @@
 const emailService = require("../services/email.service.js");
 const memberRepository = require("../repositories/member.repository.js");
 
-const CUOTA_MENSUAL = Number(process.env.VALOR_CUOTA_SOCIO) || 5000;
-
-function getMemberFee(member) {
-  if (member.category === "honorario") return 0;
-  if (member.category === "familiar") {
-    let list = [];
-    if (typeof member.family_members === "string") {
-      try {
-        list = JSON.parse(member.family_members);
-      } catch {
-        list = [];
-      }
-    } else if (Array.isArray(member.family_members)) {
-      list = member.family_members;
-    }
-    return CUOTA_MENSUAL * (1 + (Array.isArray(list) ? list.length : 0));
-  }
-  return CUOTA_MENSUAL;
-}
+const { monthlyFeeFor: getMemberFee } = require("../utils/fees.js");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

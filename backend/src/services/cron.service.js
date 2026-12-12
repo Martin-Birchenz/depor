@@ -2,25 +2,7 @@ const cron = require("node-cron");
 const memberRepository = require("../repositories/member.repository.js");
 const emailService = require("./email.service.js");
 
-const CUOTA_MENSUAL = Number(process.env.VALOR_CUOTA_SOCIO) || 5000;
-
-function getMemberFee(member) {
-  if (member.category === "honorario") return 0;
-  if (member.category === "familiar") {
-    let list = [];
-    if (typeof member.family_members === "string") {
-      try {
-        list = JSON.parse(member.family_members);
-      } catch {
-        list = [];
-      }
-    } else if (Array.isArray(member.family_members)) {
-      list = member.family_members;
-    }
-    return CUOTA_MENSUAL * (1 + (Array.isArray(list) ? list.length : 0));
-  }
-  return CUOTA_MENSUAL;
-}
+const { monthlyFeeFor: getMemberFee } = require("../utils/fees.js");
 
 const initCronJobs = () => {
   // 1. Verificación diaria de cuotas vencidas según fecha individual paid_until (00:05 AM hora Argentina)

@@ -6,6 +6,49 @@ import {
 import api from "../../service/api.js";
 import ModalPagarCuota from "../../components/public/ModalPagarCuota.jsx";
 
+// Mercado Pago vuelve con collection_status / status y payment_id /
+// collection_id. Se aceptan también los formatos viejos (?status=success).
+function readMercadoPagoReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const statuses = [
+    params.get("collection_status"),
+    ...params.getAll("status"),
+  ].filter(Boolean);
+  if (!params.has("mp") && statuses.length === 0) return null;
+
+  const paymentId = params.get("payment_id") || params.get("collection_id");
+  const cleanId = paymentId && /^\d+$/.test(paymentId) ? paymentId : null;
+
+  if (statuses.some((s) => s === "approved" || s === "success")) {
+    return {
+      kind: "approved",
+      paymentId: cleanId,
+      initialSuccess: "¡Pago recibido! Estamos confirmando la acreditación...",
+    };
+  }
+  if (statuses.some((s) => s === "pending" || s === "in_process")) {
+    return {
+      kind: "pending",
+      paymentId: cleanId,
+      initialSuccess:
+        "Tu pago quedó pendiente en Mercado Pago. Apenas se apruebe, tu cuota se acredita sola.",
+    };
+  }
+  if (
+    statuses.some((s) =>
+      ["failure", "rejected", "null", "cancelled"].includes(s),
+    )
+  ) {
+    return {
+      kind: "failed",
+      paymentId: cleanId,
+      initialError:
+        "El pago no se completó o fue rechazado por Mercado Pago. Podés intentarlo nuevamente.",
+    };
+  }
+  return null;
+}
+
 export default function Socios() {
   const [showPagarCuota, setShowPagarCuota] = useState(false);
 
@@ -29,50 +72,42 @@ export default function Socios() {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState(null);
-  const [errorMessage, setErrorMessage] = useState(null);
+  // Estado del retorno desde Mercado Pago, leído una sola vez de la URL.
+  const [mpReturn] = useState(readMercadoPagoReturn);
+  const [successMessage, setSuccessMessage] = useState(
+    mpReturn?.initialSuccess ?? null,
+  );
+  const [errorMessage, setErrorMessage] = useState(
+    mpReturn?.initialError ?? null,
+  );
 
-  // Confirmación automática al volver de Mercado Pago
+  // Al volver de Mercado Pago con un pago aprobado se confirma contra el
+  // servidor (respaldo por si el webhook demora) y se limpia la URL.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const status = params.get("status") || params.get("collection_status");
-    const paymentId = params.get("payment_id") || params.get("collection_id");
+    if (!mpReturn) return;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (!mpReturn.paymentId || mpReturn.kind !== "approved") return;
 
-    if (status === "approved" || status === "success") {
-      if (paymentId && paymentId !== "null") {
-        api
-          .post("/payments/confirm-return", { paymentId })
-          .then((res) => {
-            if (res.data?.processed) {
-              setSuccessMessage(
-                "¡Pago acreditado con éxito! Tu estado societario ya figura Al Día.",
-              );
-            }
-          })
-          .catch((err) => {
-            console.error("Error confirmando retorno MP:", err);
-            setErrorMessage(
-              "El pago se realizó en Mercado Pago, pero hubo un problema al actualizar el estado. Contactá a secretaría con tu comprobante.",
-            );
-          });
-      } else {
-        setSuccessMessage(
-          "¡Pago recibido! Tu cuota se actualizará en instantes.",
+    api
+      .post("/payments/confirm-return", { paymentId: mpReturn.paymentId })
+      .then((res) => {
+        if (res.data?.processed) {
+          const until = res.data.paidUntil
+            ? ` Tu cuota queda cubierta hasta el ${res.data.paidUntil
+                .split("-")
+                .reverse()
+                .join("/")}.`
+            : "";
+          setSuccessMessage(`¡Pago acreditado con éxito!${until}`);
+        }
+      })
+      .catch(() => {
+        setSuccessMessage(null);
+        setErrorMessage(
+          "El pago se realizó en Mercado Pago, pero no pudimos confirmarlo todavía. Se acreditará automáticamente; si en 24 h no figura, acercate a secretaría con el número de operación.",
         );
-      }
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (status === "failure" || status === "rejected") {
-      setErrorMessage(
-        "El pago no pudo completarse o fue rechazado por Mercado Pago. Podés intentarlo nuevamente.",
-      );
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (status === "pending" || status === "in_process") {
-      setSuccessMessage(
-        "Tu pago quedó pendiente de acreditación en Mercado Pago. Apenas se apruebe, tu estado pasará a Al Día automáticamente.",
-      );
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }, []);
+      });
+  }, [mpReturn]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

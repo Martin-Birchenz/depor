@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const booking = require("../services/booking.service.js");
 const { createSalonReservationSchema } = require("../schemas/salon.schema.js");
 
 const SHIFT_HOURS = {
@@ -45,69 +46,48 @@ const getSalonReservations = async (req, res, next) => {
   }
 };
 
+// La jornada se deduce del horario de inicio guardado (antes se buscaba la
+// palabra "noche"/"completo" dentro de las notas, y una nota como "cena de
+// noche" bloqueaba el turno equivocado).
+const shiftFromStart = (startTime) => {
+  const start = booking.normalizeTime(startTime);
+  return (
+    Object.keys(SHIFT_HOURS).find((k) => SHIFT_HOURS[k].start === start) ||
+    "completo"
+  );
+};
+
 const createSalonReservation = async (req, res, next) => {
   try {
     const parsedData = createSalonReservationSchema.parse(req.body);
-    const userId =
-      req.user?.id ||
-      req.user?.idusers ||
-      req.user?.userId ||
-      req.user?.id_user;
-
-    if (!userId) {
-      return res
-        .status(401)
-        .json({ message: "Usuario no identificado en la sesión" });
-    }
-
     const hours = SHIFT_HOURS[parsedData.shift];
-
-    const [existing] = await pool.query(
-      `SELECT idreservations, notes FROM reservations
-       WHERE facility_id = ?
-         AND reservation_date = ?
-         AND status != 'cancelada'`,
-      [parsedData.facility_id, parsedData.reservation_date],
-    );
-
-    const hasCollision = existing.some((res) => {
-      const isFullDay =
-        res.notes?.includes("completo") || parsedData.shift === "completo";
-      const sameShift = res.notes?.includes(parsedData.shift);
-      return isFullDay || sameShift;
-    });
-
-    if (hasCollision) {
-      return res.status(409).json({
-        message: "El sector ya se encuentra reservado para esa jornada/turno",
-      });
-    }
-
-    const notePayload =
+    const notes =
       `Jornada: ${parsedData.shift}. ${parsedData.notes || ""}`.trim();
 
-    const [result] = await pool.query(
-      `INSERT INTO reservations
-        (facility_id, user_id, member_id, client_name, client_phone, reservation_date, start_time, end_time, reservation_type, final_price, payment_method, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'evento', ?, ?, 'confirmada', ?)`,
-      [
-        parsedData.facility_id,
-        userId,
-        parsedData.member_id || null,
-        parsedData.client_name,
-        parsedData.client_phone,
-        parsedData.reservation_date,
-        hours.start,
-        hours.end,
-        parsedData.final_price,
-        parsedData.payment_method,
-        notePayload,
-      ],
-    );
+    const id = await booking.createReservation({
+      sportType: "salon_parrilla",
+      data: {
+        ...parsedData,
+        start_time: hours.start,
+        end_time: hours.end,
+        notes,
+      },
+      userId: req.user?.userId,
+      reservationType: "evento",
+      conflictMessage:
+        "El sector ya se encuentra reservado para esa jornada/turno",
+      conflictCheck: (existing) =>
+        existing.some((r) => {
+          const shift = shiftFromStart(r.start_time);
+          return (
+            shift === "completo" ||
+            parsedData.shift === "completo" ||
+            shift === parsedData.shift
+          );
+        }),
+    });
 
-    res
-      .status(201)
-      .json({ message: "Alquiler reservado con éxito", id: result.insertId });
+    res.status(201).json({ message: "Alquiler reservado con éxito", id });
   } catch (error) {
     next(error);
   }
@@ -115,17 +95,12 @@ const createSalonReservation = async (req, res, next) => {
 
 const updateSalonReservationStatus = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
-
-    if (!["confirmada", "cancelada", "completada"].includes(status)) {
-      return res.status(400).json({ message: "Estado de reserva inválido" });
-    }
-
-    await pool.query(
-      "UPDATE reservations SET status = ? WHERE idreservations = ?",
-      [status, id],
-    );
+    await booking.updateReservationStatus({
+      id: req.params.id,
+      status,
+      sportType: "salon_parrilla",
+    });
     res.json({ message: `Alquiler actualizado a ${status}` });
   } catch (error) {
     next(error);

@@ -1,6 +1,14 @@
 import { useState } from "react";
 import api from "../../service/api";
 
+const MONTH_LABELS = {
+  1: "1 Mes",
+  3: "3 Meses (Trimestre)",
+  6: "6 Meses (Semestre)",
+  12: "12 Meses (1 Año)",
+  24: "24 Meses (2 Años)",
+};
+
 export default function ModalPagarCuota({ show, onClose }) {
   const [identifier, setIdentifier] = useState("");
   const [member, setMember] = useState(null);
@@ -8,7 +16,7 @@ export default function ModalPagarCuota({ show, onClose }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const monthlyRate = member?.monthlyFee || 5000;
+  const monthlyRate = Number(member?.monthlyFee) || 0;
 
   if (!show) return null;
 
@@ -81,6 +89,7 @@ export default function ModalPagarCuota({ show, onClose }) {
             <button
               type="button"
               className="btn-close btn-close-white"
+              aria-label="Cerrar"
               onClick={onClose}
             ></button>
           </div>
@@ -147,6 +156,11 @@ export default function ModalPagarCuota({ show, onClose }) {
                   <div className="alert alert-info small mb-3">
                     Como Socio Honorario estás exento del pago de cuota social.
                   </div>
+                ) : member.onlinePaymentsEnabled === false ? (
+                  <div className="alert alert-warning small mb-3">
+                    El pago online no está disponible en este momento. Podés
+                    abonar tu cuota en la secretaría del club.
+                  </div>
                 ) : (
                   <>
                     <div className="mb-3">
@@ -160,25 +174,14 @@ export default function ModalPagarCuota({ show, onClose }) {
                         value={months}
                         onChange={(e) => setMonths(Number(e.target.value))}
                       >
-                        <option value={1}>
-                          1 Mes - ${(monthlyRate * 1).toLocaleString("es-AR")}
-                        </option>
-                        <option value={3}>
-                          3 Meses (Trimestre) - $
-                          {(monthlyRate * 3).toLocaleString("es-AR")}
-                        </option>
-                        <option value={6}>
-                          6 Meses (Semestre) - $
-                          {(monthlyRate * 6).toLocaleString("es-AR")}
-                        </option>
-                        <option value={12}>
-                          12 Meses (1 Año) - $
-                          {(monthlyRate * 12).toLocaleString("es-AR")}
-                        </option>
-                        <option value={24}>
-                          24 Meses (2 Años) - $
-                          {(monthlyRate * 24).toLocaleString("es-AR")}
-                        </option>
+                        {(member.allowedMonths || [1, 3, 6, 12, 24]).map(
+                          (m) => (
+                            <option key={m} value={m}>
+                              {MONTH_LABELS[m] || `${m} meses`} - $
+                              {(monthlyRate * m).toLocaleString("es-AR")}
+                            </option>
+                          ),
+                        )}
                       </select>
                     </div>
 

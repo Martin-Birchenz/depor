@@ -1,3 +1,4 @@
+import { hasWhatsApp, whatsappLink } from "../../config/club";
 import { useState } from "react";
 import { registerCampParticipant } from "../../service/camp.service";
 
@@ -151,14 +152,22 @@ export default function Colonia() {
                   tutor. Podés consultar disponibilidad de andarivel o gestionar
                   tu abono directamente por WhatsApp con el encargado.
                 </p>
-                <a
-                  href="https://wa.me/5493435000000?text=Hola!%20Quería%20consultar%20por%20los%20horarios%20y%20abonos%20para%20pileta%20libre%20en%20el%20club"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-dark py-3 fw-bold btn-socio"
-                >
-                  Consultar horarios por WhatsApp
-                </a>
+                {hasWhatsApp ? (
+                  <a
+                    href={whatsappLink(
+                      "Hola! Quería consultar por los horarios y abonos para pileta libre en el club",
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-dark py-3 fw-bold btn-socio"
+                  >
+                    Consultar horarios por WhatsApp
+                  </a>
+                ) : (
+                  <p className="fw-bold mb-0">
+                    Consultá horarios y abonos en secretaría.
+                  </p>
+                )}
               </div>
             </div>
           </div>

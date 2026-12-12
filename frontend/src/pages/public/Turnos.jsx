@@ -1,62 +1,29 @@
+import { hasWhatsApp, openWhatsApp } from "../../config/club";
 import { useEffect, useState } from "react";
 import { getFacilities } from "../../service/facility.service";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
+// Canchas que se alquilan por hora y tienen precio cargado (el salón y los
+// quinchos se cobran por evento y tienen su propio circuito).
+const isBookableByHour = (fac) =>
+  (fac.pricing_type || "hourly") === "hourly" &&
+  Number(fac.default_price || fac.hourly_rate || 0) > 0;
+
 export default function Turnos() {
   const [facilities, setFacilities] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  const fallbackFacilities = [
-    {
-      idfacilities: 1,
-      name: "Cancha de Fútbol 5 Sintético",
-      sport: "Fútbol 5",
-      hourly_rate: 18000,
-      member_hourly_rate: 13000,
-      description:
-        "Césped sintético e iluminación LED de última generación. Turnos de 60 minutos.",
-    },
-    {
-      idfacilities: 2,
-      name: "Canchas de Tenis (Polvo de Ladrillo)",
-      sport: "Tenis",
-      hourly_rate: 10000,
-      member_hourly_rate: 6500,
-      description:
-        "Mantenimiento diario de polvo de ladrillo, flejes y red reglamentaria con iluminación nocturna.",
-    },
-    {
-      idfacilities: 3,
-      name: "Canchas de Pádel",
-      sport: "Pádel",
-      hourly_rate: 12000,
-      member_hourly_rate: 8000,
-      description:
-        "Muros tradicionales, piso de cemento pulido e iluminación para turnos de 90 minutos.",
-    },
-    {
-      idfacilities: 4,
-      name: "Trinquete de Pelota Paleta",
-      sport: "Pelota Paleta",
-      hourly_rate: 9000,
-      member_hourly_rate: 5000,
-      description:
-        "Trinquete histórico cerrado, piso de parquet e iluminación para partidos y desafíos.",
-    },
-  ];
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     const fetchFacilities = async () => {
       try {
         const data = await getFacilities();
-        if (data && data.length > 0) {
-          setFacilities(data);
-        } else {
-          setFacilities(fallbackFacilities);
-        }
+        // Antes, si la API fallaba se mostraban precios escritos a mano que
+        // podían no coincidir con los reales. Ahora se avisa del error.
+        setFacilities((data || []).filter(isBookableByHour));
       } catch (error) {
-        console.log(error);
-        setFacilities(fallbackFacilities);
+        console.error(error);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
@@ -66,10 +33,9 @@ export default function Turnos() {
   }, []);
 
   const handleBookFacility = (facility) => {
-    const text = encodeURIComponent(
+    openWhatsApp(
       `¡Hola! Quiero consultar disponibilidad y reservar un turno para: *${facility.name}* en el Club Deportivo Nogoyá.`,
     );
-    window.open(`https://wa.me/5493435000000?text=${text}`, "_blank");
   };
 
   return (
@@ -85,6 +51,12 @@ export default function Turnos() {
       <div className="container" style={{ maxWidth: "1000px" }}>
         {loading ? (
           <LoadingSpinner message="Cargando reservas..." />
+        ) : loadError || facilities.length === 0 ? (
+          <div className="alert alert-light border text-center py-4">
+            {loadError
+              ? "No pudimos cargar las tarifas en este momento. Probá de nuevo más tarde o consultá en secretaría."
+              : "Todavía no hay canchas con tarifas publicadas. Consultá en secretaría."}
+          </div>
         ) : (
           <div className="row g-4">
             {facilities.map((fac) => {
@@ -128,13 +100,19 @@ export default function Turnos() {
                         </div>
                       )}
 
-                      <button
-                        type="button"
-                        className="btn btn-dark w-100 py-3 fw-bold btn-socio mt-2"
-                        onClick={() => handleBookFacility(fac)}
-                      >
-                        Reservar Turno por WhatsApp
-                      </button>
+                      {hasWhatsApp ? (
+                        <button
+                          type="button"
+                          className="btn btn-dark w-100 py-3 fw-bold btn-socio mt-2"
+                          onClick={() => handleBookFacility(fac)}
+                        >
+                          Reservar Turno por WhatsApp
+                        </button>
+                      ) : (
+                        <p className="fw-bold small text-center mt-3 mb-0">
+                          Reservas en la secretaría del club.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

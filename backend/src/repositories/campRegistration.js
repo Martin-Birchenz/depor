@@ -1,38 +1,56 @@
 const pool = require("../config/db.js");
 
 class CampRegistrationRepository {
-  async create(data) {
-    const query = `
-      INSERT INTO camp_registrations 
-        (minor_full_name, minor_birth_date, guardian_name, guardian_phone, medical_notes, status, shift, is_member) 
-      VALUES (?, ?, ?, ?, ?, 'confirmado', ?, ?)
-    `;
+  // Las columnas minor_dni y guardian_email las agrega la migración 001. Si
+  // todavía no se corrió, la preinscripción sigue funcionando sin ellas.
+  async hasExtendedColumns() {
+    if (this._extended !== undefined) return this._extended;
+    const [rows] = await pool.query(
+      `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'camp_registrations'
+         AND COLUMN_NAME IN ('minor_dni', 'guardian_email')`,
+    );
+    this._extended = Number(rows[0].n) === 2;
+    return this._extended;
+  }
 
-    const [result] = await pool.execute(query, [
+  async create(data) {
+    const columns = [
+      "minor_full_name",
+      "minor_birth_date",
+      "guardian_name",
+      "guardian_phone",
+      "medical_notes",
+      "status",
+      "shift",
+      "is_member",
+    ];
+    // La preinscripción pública queda "pendiente" hasta que la coordinación
+    // confirme la vacante (antes se guardaba "confirmado" directamente,
+    // aunque la respuesta y la web decían lo contrario).
+    const values = [
       data.minorFullName,
       data.minorBirthDate,
       data.guardianName,
       data.guardianPhone,
       data.medicalNotes || null,
+      "pendiente",
       data.shift || "mañana",
       data.isMember ? 1 : 0,
-    ]);
+    ];
 
+    if (await this.hasExtendedColumns()) {
+      columns.push("minor_dni", "guardian_email");
+      values.push(data.dni || null, data.guardianEmail || null);
+    }
+
+    const query = `INSERT INTO camp_registrations (${columns.join(", ")})
+      VALUES (${columns.map(() => "?").join(", ")})`;
+    const [result] = await pool.execute(query, values);
     return result.insertId;
   }
   async findAll({ status, search }) {
-    let query = `SELECT
-      idcamp_registrations,
-      minor_full_name,
-      minor_birth_date,
-      guardian_name,
-      guardian_phone,
-      medical_notes,
-      shift,
-      is_member,
-      status,
-      created_at
-    FROM camp_registrations WHERE 1=1`;
+    let query = `SELECT * FROM camp_registrations WHERE 1=1`;
 
     const params = [];
 

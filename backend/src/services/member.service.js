@@ -1,7 +1,25 @@
 const memberRepository = require("../repositories/member.repository.js");
+const { addMonths, todayAR, toDateStr } = require("../utils/dates.js");
 
 class MemberService {
-  async registerMember(data) {
+  async registerMember(input, { isStaff = false } = {}) {
+    const data = { ...input };
+
+    if (!isStaff) {
+      // Solicitud pública de asociación: queda como "deudor" sin vencimiento
+      // hasta que pague (online o en secretaría). Antes se podía enviar
+      // status "active", categoría "honorario", vencimiento 2099 o elegir el
+      // N° de socio, y además se regalaba un mes de cuota.
+      if (!["general", "cadete", "familiar"].includes(data.category)) {
+        data.category = "general";
+      }
+      data.status = "debtor";
+      data.paidUntil = null;
+      delete data.memberNumber;
+      delete data.createdAt;
+      delete data.prepaidPlan;
+    }
+
     const existingDni = await memberRepository.findByDni(data.dni);
 
     if (existingDni) {
@@ -22,18 +40,22 @@ class MemberService {
       }
     }
 
-    // Si se registra sin fecha de vencimiento explícita, le damos 1 mes desde su ingreso
-    if (!data.paidUntil) {
-      const base = data.createdAt ? new Date(data.createdAt) : new Date();
-      base.setMonth(base.getMonth() + 1);
-      data.paidUntil = base.toISOString().split("T")[0];
+    // Alta desde el panel sin vencimiento explícito: se mantiene el criterio
+    // anterior (1 mes desde el ingreso) para no cambiar el flujo de secretaría.
+    if (isStaff && !data.paidUntil && data.status !== "debtor") {
+      const base = toDateStr(data.createdAt) || todayAR();
+      data.paidUntil = addMonths(base, 1);
     }
 
-    const newId = await memberRepository.create(data);
+    const created = await memberRepository.create(data);
 
     return {
-      id: newId,
       ...data,
+      // Formato anterior ({ insertId, memberNumber }) conservado por
+      // compatibilidad con el frontend.
+      id: created,
+      idmembers: created.insertId,
+      memberNumber: created.memberNumber,
     };
   }
 

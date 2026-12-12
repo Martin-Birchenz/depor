@@ -14,6 +14,7 @@ import {
 } from "../../service/member.service";
 import { useToast } from "../../hooks/useToast";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import MemberPaymentsModal from "../../components/admin/MemberPaymentsModal";
 
 export default function AdminSocios() {
   const { addToast } = useToast();
@@ -33,6 +34,9 @@ export default function AdminSocios() {
   const [submitting, setSubmitting] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
+
+  // Modal de cobro de cuota / historial de pagos
+  const [paymentsMember, setPaymentsMember] = useState(null);
 
   // Modal Plan Adelantado
   const [showPlanModal, setShowPlanModal] = useState(false);
@@ -828,6 +832,15 @@ export default function AdminSocios() {
                             </button>
                             <button
                               type="button"
+                              className="btn btn-success btn-sm py-0 px-2"
+                              title="Cobrar cuota y ver historial de pagos"
+                              onClick={() => setPaymentsMember(member)}
+                              disabled={member.category === "honorario"}
+                            >
+                              $ Pagos
+                            </button>
+                            <button
+                              type="button"
                               className="btn btn-outline-primary btn-sm py-0 px-2"
                               title="Cargar pago voluntario anticipado / aporte de obras"
                               onClick={() => openPlanModal(member)}
@@ -1486,6 +1499,15 @@ export default function AdminSocios() {
             </div>
           </div>
         </div>
+      )}
+
+      {paymentsMember && (
+        <MemberPaymentsModal
+          member={paymentsMember}
+          addToast={addToast}
+          onClose={() => setPaymentsMember(null)}
+          onPaid={fetchSocios}
+        />
       )}
 
       {/* Modal Plan Obra */}

@@ -14,17 +14,14 @@ router.post("/", validate(createCampRegistrationSchema), (req, res, next) =>
   campRegistrationController.create(req, res, next),
 );
 
-router.get(
-  "/",
-  authenticate,
-  authorize(["adminBirchenz", "secretaria"]),
-  (req, res, next) => campRegistrationController.getAll(req, res, next),
+router.get("/", authenticate, authorize([]), (req, res, next) =>
+  campRegistrationController.getAll(req, res, next),
 );
 
 router.patch(
   "/:id/status",
   authenticate,
-  authorize(["adminBirchenz", "secretaria"]),
+  authorize([]),
   validate(updateCampRegistrationStatusSchema),
   (req, res, next) => campRegistrationController.updateStatus(req, res, next),
 );

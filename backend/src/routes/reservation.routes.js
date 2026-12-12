@@ -11,7 +11,7 @@ const {
 const router = Router();
 
 router.use(authenticate);
-router.use(authorize(["adminBirchenz", "secretaria", "tenis", "turneras"]));
+router.use(authorize(["tenis", "padel", "pelota_paleta", "salon"]));
 
 router.get("/", (req, res, next) =>
   reservationController.getAll(req, res, next),

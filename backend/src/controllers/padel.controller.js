@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const booking = require("../services/booking.service.js");
 const { createPadelReservationSchema } = require("../schemas/padel.schema.js");
 
 const getPadelCourts = async (req, res, next) => {
@@ -41,66 +42,15 @@ const getPadelReservations = async (req, res, next) => {
 const createPadelReservation = async (req, res, next) => {
   try {
     const parsedData = createPadelReservationSchema.parse(req.body);
-    const userId =
-      req.user?.id ||
-      req.user?.idusers ||
-      req.user?.userId ||
-      req.user?.id_user;
-
-    if (!userId) {
-      return res
-        .status(401)
-        .json({ message: "Usuario no identificado en la sesión" });
-    }
-
-    // Validación estricta y limpia de solapamiento
-    const [existing] = await pool.query(
-      `SELECT idreservations FROM reservations 
-       WHERE facility_id = ? 
-         AND reservation_date = ? 
-         AND status != 'cancelada'
-         AND start_time < ? 
-         AND end_time > ?`,
-      [
-        parsedData.facility_id,
-        parsedData.reservation_date,
-        parsedData.end_time, // start_time existente < nuevo end_time
-        parsedData.start_time, // end_time existente > nuevo start_time
-      ],
-    );
-
-    if (existing.length > 0) {
-      return res
-        .status(409)
-        .json({
-          message:
-            "La cancha ya está ocupada en ese horario. Por favor elegí otro turno.",
-        });
-    }
-
-    const [result] = await pool.query(
-      `INSERT INTO reservations 
-        (facility_id, user_id, member_id, client_name, client_phone, reservation_date, start_time, end_time, reservation_type, final_price, payment_method, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'casual', ?, ?, 'confirmada', ?)`,
-      [
-        parsedData.facility_id,
-        userId,
-        parsedData.member_id || null,
-        parsedData.client_name,
-        parsedData.client_phone,
-        parsedData.reservation_date,
-        parsedData.start_time,
-        parsedData.end_time,
-        parsedData.final_price,
-        parsedData.payment_method,
-        parsedData.notes || null,
-      ],
-    );
-
-    res.status(201).json({
-      message: "Turno de pádel reservado con éxito",
-      id: result.insertId,
+    const id = await booking.createReservation({
+      sportType: "padel",
+      data: parsedData,
+      userId: req.user?.userId,
+      reservationType: "casual",
+      conflictMessage:
+        "La cancha ya está ocupada en ese horario. Por favor elegí otro turno.",
     });
+    res.status(201).json({ message: "Turno de pádel reservado con éxito", id });
   } catch (error) {
     next(error);
   }
@@ -108,17 +58,12 @@ const createPadelReservation = async (req, res, next) => {
 
 const updatePadelReservationStatus = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
-
-    if (!["confirmada", "cancelada", "completada"].includes(status)) {
-      return res.status(400).json({ message: "Estado de turno inválido" });
-    }
-
-    await pool.query(
-      "UPDATE reservations SET status = ? WHERE idreservations = ?",
-      [status, id],
-    );
+    await booking.updateReservationStatus({
+      id: req.params.id,
+      status,
+      sportType: "padel",
+    });
     res.json({ message: `Turno actualizado a ${status}` });
   } catch (error) {
     next(error);

@@ -8,7 +8,7 @@ const { createYouthPlayerSchema } = require("../schemas/youth.schema.js");
 const router = Router();
 
 router.use(authenticate);
-router.use(authorize(["adminBirchenz", "coordinador_futbol", "secretaria"]));
+router.use(authorize(["juveniles"]));
 
 router.get("/categories", (req, res, next) =>
   youthController.getCategories(req, res, next),

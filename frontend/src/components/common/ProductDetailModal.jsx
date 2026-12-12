@@ -1,3 +1,4 @@
+import { hasWhatsApp, openWhatsApp } from "../../config/club";
 import { useState } from "react";
 
 export default function ProductDetailModal({ product, onClose }) {
@@ -9,12 +10,11 @@ export default function ProductDetailModal({ product, onClose }) {
 
   const handleBuyWhatsApp = () => {
     const sizeText = selectedSize ? ` en talle *${selectedSize}*` : "";
-    const text = encodeURIComponent(
+    openWhatsApp(
       `¡Hola! Estoy interesado en adquirir la prenda oficial *${product.name}*${sizeText} (Precio Socio: $${Number(
         product.member_price || product.price,
       ).toLocaleString("es-AR")}) que vi en la web del club.`,
     );
-    window.open(`https://wa.me/5493435000000?text=${text}`, "_blank");
   };
 
   return (
@@ -113,14 +113,20 @@ export default function ProductDetailModal({ product, onClose }) {
                 </div>
 
                 <div className="mt-auto d-flex flex-column gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-dark py-2 fw-bold btn-socio"
-                    onClick={handleBuyWhatsApp}
-                  >
-                    Encargar por WhatsApp{" "}
-                    {selectedSize ? `(Talle ${selectedSize})` : ""}
-                  </button>
+                  {hasWhatsApp ? (
+                    <button
+                      type="button"
+                      className="btn btn-dark py-2 fw-bold btn-socio"
+                      onClick={handleBuyWhatsApp}
+                    >
+                      Encargar por WhatsApp{" "}
+                      {selectedSize ? `(Talle ${selectedSize})` : ""}
+                    </button>
+                  ) : (
+                    <p className="small fw-bold mb-0">
+                      Encargala en la secretaría del club.
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="btn btn-outline-secondary btn-sm py-2"
