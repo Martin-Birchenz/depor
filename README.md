@@ -52,7 +52,10 @@ El proyecto está diseñado bajo una arquitectura desacoplada cliente-servidor:
 | :--- | :---: | :--- |
 | **Administración General** | `admin` | Acceso irrestricto a todas las métricas, configuraciones y módulos del club. |
 | **Secretaría** | `secretaria` | Supervisión general del club, padrón de socios, colonia y turnos. |
-| **Cantina** | `cantina` | Panel de ventas, comandas y caja diaria. |
+| **Fútbol** | `futbol` | Plantel, seguro, torneos, gastos y cantina. |
+| **Juveniles** | `juveniles` | Fútbol infantil: categorías y jugadores. |
+| **Pileta** | `pileta` | Pileta libre: venta de abonos y control de ingreso. |
+| **Cursos** | `cursos` | Cursos y escuelitas: inscriptos, cuotas y asistencia. |
 | **Tienda** | `tienda` | Gestión de indumentaria, talles y stock. |
 | **Disciplinas** | `tenis`, `padel`, `pelota_paleta`, `salon` | Control de canchas, turnos y reservas de la disciplina específica. |
 
@@ -66,5 +69,55 @@ El proyecto está diseñado bajo una arquitectura desacoplada cliente-servidor:
 
 ### 1. Clonar el repositorio
 ```bash
-git clone [https://github.com/Martin-Birchenz/depor.git](https://github.com/Martin-Birchenz/depor.git)
+git clone https://github.com/Martin-Birchenz/depor.git
 cd depor
+```
+
+### 2. Backend
+```bash
+cd backend
+npm install
+cp .env.example .env   # completar los valores (ver comentarios en el archivo)
+npm run migrate        # aplica las migraciones pendientes (todas son aditivas)
+npm run dev
+```
+
+### 3. Frontend
+```bash
+cd frontend
+npm install
+# .env.local
+# VITE_API_URL=http://localhost:3000/api
+# VITE_WHATSAPP_NUMBER=5493435XXXXXX
+npm run dev
+```
+
+### 4. Pruebas
+```bash
+cd backend
+npm test        # pruebas unitarias (no necesitan base de datos)
+npm run test:db # integración: SOLO contra una base de PRUEBA con usuarios t-*@test.local
+```
+
+---
+
+## Migraciones de base de datos
+
+Las migraciones están en `backend/migrations/` y se registran en la tabla
+`schema_migrations`. Son aditivas (crean tablas, agregan columnas o índices y
+amplían columnas); ninguna borra datos.
+
+* `npm run migrate:status` muestra las pendientes.
+* `npm run migrate` las aplica.
+* Con `RUN_MIGRATIONS_ON_START=true` se aplican solas al iniciar el servidor.
+
+Antes de correrlas en producción conviene hacer un backup (`mysqldump`).
+
+## Mercado Pago
+
+1. En *Tus integraciones* > tu aplicación > **Webhooks**, configurar la URL
+   `https://TU-BACKEND/api/payments/webhook` con el evento **Pagos**.
+2. Copiar la **clave secreta** a `MERCADO_PAGO_WEBHOOK_SECRET`.
+3. `BACKEND_URL` debe ser https para que cada preferencia incluya la URL de aviso.
+4. Si un socio pagó y no se acreditó, en *Socios* > **$ Pagos** se puede
+   ingresar el número de operación para verificarlo y acreditarlo (nunca dos veces).

@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const booking = require("../services/booking.service.js");
 const {
   createTennisReservationSchema,
   createTennisGroupSchema,
@@ -45,70 +46,14 @@ const getTennisReservations = async (req, res, next) => {
 const createTennisReservation = async (req, res, next) => {
   try {
     const parsedData = createTennisReservationSchema.parse(req.body);
-
-    const userId =
-      req.user?.id ||
-      req.user?.idusers ||
-      req.user?.userId ||
-      req.user?.id_user;
-
-    if (!userId) {
-      return res
-        .status(401)
-        .json({ message: "Usuario no identificado en la sesión" });
-    }
-
-    const [existing] = await pool.query(
-      `SELECT idreservations FROM reservations 
-       WHERE facility_id = ? 
-         AND reservation_date = ? 
-         AND status != 'cancelada'
-         AND (
-           (start_time <= ? AND end_time > ?) OR
-           (start_time < ? AND end_time >= ?) OR
-           (start_time >= ? AND end_time <= ?)
-         )`,
-      [
-        parsedData.facility_id,
-        parsedData.reservation_date,
-        parsedData.start_time,
-        parsedData.start_time,
-        parsedData.end_time,
-        parsedData.end_time,
-        parsedData.start_time,
-        parsedData.end_time,
-      ],
-    );
-
-    if (existing.length > 0) {
-      return res
-        .status(409)
-        .json({ message: "La cancha ya está ocupada en ese horario" });
-    }
-
-    const [result] = await pool.query(
-      `INSERT INTO reservations 
-        (facility_id, user_id, member_id, client_name, client_phone, reservation_date, start_time, end_time, reservation_type, final_price, payment_method, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmada', ?)`,
-      [
-        parsedData.facility_id,
-        userId,
-        parsedData.member_id || null,
-        parsedData.client_name,
-        parsedData.client_phone,
-        parsedData.reservation_date,
-        parsedData.start_time,
-        parsedData.end_time,
-        parsedData.reservation_type,
-        parsedData.final_price,
-        parsedData.payment_method,
-        parsedData.notes || null,
-      ],
-    );
-
-    res
-      .status(201)
-      .json({ message: "Turno reservado con éxito", id: result.insertId });
+    const id = await booking.createReservation({
+      sportType: "tenis",
+      data: parsedData,
+      userId: req.user?.userId,
+      reservationType: parsedData.reservation_type,
+      conflictMessage: "La cancha ya está ocupada en ese horario",
+    });
+    res.status(201).json({ message: "Turno reservado con éxito", id });
   } catch (error) {
     next(error);
   }
@@ -116,17 +61,12 @@ const createTennisReservation = async (req, res, next) => {
 
 const updateReservationStatus = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const { status } = req.body; // 'confirmada', 'cancelada', 'completada'
-
-    if (!["confirmada", "cancelada", "completada"].includes(status)) {
-      return res.status(400).json({ message: "Estado de reserva inválido" });
-    }
-
-    await pool.query(
-      "UPDATE reservations SET status = ? WHERE idreservations = ?",
-      [status, id],
-    );
+    const { status } = req.body;
+    await booking.updateReservationStatus({
+      id: req.params.id,
+      status,
+      sportType: "tenis",
+    });
     res.json({ message: `Turno actualizado a ${status}` });
   } catch (error) {
     next(error);

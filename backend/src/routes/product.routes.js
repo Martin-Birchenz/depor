@@ -18,7 +18,7 @@ router.get("/:id", (req, res, next) =>
 );
 
 router.use(authenticate);
-router.use(authorize(["adminBirchenz", "tienda"]));
+router.use(authorize(["tienda"]));
 
 router.post("/", validate(createProductSchema), (req, res, next) =>
   productController.create(req, res, next),

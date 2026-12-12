@@ -1,4 +1,5 @@
 const pool = require("../config/db.js");
+const booking = require("../services/booking.service.js");
 const {
   createPelotaPaletaReservationSchema,
   createBuffetProductSchema,
@@ -45,63 +46,15 @@ const getPelotaPaletaReservations = async (req, res, next) => {
 const createPelotaPaletaReservation = async (req, res, next) => {
   try {
     const parsedData = createPelotaPaletaReservationSchema.parse(req.body);
-    const userId =
-      req.user?.id ||
-      req.user?.idusers ||
-      req.user?.userId ||
-      req.user?.id_user;
-
-    if (!userId) {
-      return res.status(401).json({ message: "Usuario no autenticado" });
-    }
-
-    // Validación estricta y limpia de solapamiento
-    const [existing] = await pool.query(
-      `SELECT idreservations FROM reservations 
-       WHERE facility_id = ? 
-         AND reservation_date = ? 
-         AND status != 'cancelada'
-         AND start_time < ? 
-         AND end_time > ?`,
-      [
-        parsedData.facility_id,
-        parsedData.reservation_date,
-        parsedData.end_time, // start_time existente < nuevo end_time
-        parsedData.start_time, // end_time existente > nuevo start_time
-      ],
-    );
-
-    if (existing.length > 0) {
-      return res
-        .status(409)
-        .json({
-          message:
-            "La cancha de Pelota Paleta ya se encuentra ocupada en ese horario.",
-        });
-    }
-
-    const [result] = await pool.query(
-      `INSERT INTO reservations 
-        (facility_id, user_id, member_id, client_name, client_phone, reservation_date, start_time, end_time, reservation_type, final_price, payment_method, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'casual', ?, ?, 'confirmada', ?)`,
-      [
-        parsedData.facility_id,
-        userId,
-        parsedData.member_id || null,
-        parsedData.client_name,
-        parsedData.client_phone,
-        parsedData.reservation_date,
-        parsedData.start_time,
-        parsedData.end_time,
-        parsedData.final_price,
-        parsedData.payment_method,
-        parsedData.notes || null,
-      ],
-    );
-
-    res
-      .status(201)
-      .json({ message: "Turno reservado con éxito", id: result.insertId });
+    const id = await booking.createReservation({
+      sportType: "pelota_paleta",
+      data: parsedData,
+      userId: req.user?.userId,
+      reservationType: "casual",
+      conflictMessage:
+        "La cancha de Pelota Paleta ya se encuentra ocupada en ese horario.",
+    });
+    res.status(201).json({ message: "Turno reservado con éxito", id });
   } catch (error) {
     next(error);
   }
@@ -109,17 +62,12 @@ const createPelotaPaletaReservation = async (req, res, next) => {
 
 const updateReservationStatus = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
-
-    if (!["confirmada", "cancelada", "completada"].includes(status)) {
-      return res.status(400).json({ message: "Estado inválido" });
-    }
-
-    await pool.query(
-      "UPDATE reservations SET status = ? WHERE idreservations = ?",
-      [status, id],
-    );
+    await booking.updateReservationStatus({
+      id: req.params.id,
+      status,
+      sportType: "pelota_paleta",
+    });
     res.json({ message: `Turno actualizado a ${status}` });
   } catch (error) {
     next(error);
@@ -159,40 +107,57 @@ const createBuffetSale = async (req, res, next) => {
     const data = createBuffetSaleSchema.parse(req.body);
     await connection.beginTransaction();
 
-    const totalAmount = data.items.reduce(
-      (sum, item) => sum + item.subtotal,
-      0,
-    );
+    // Precios tomados de la base, no del navegador: antes el total y los
+    // subtotales llegaban del cliente y podían no coincidir con el precio real.
+    const items = [];
+    for (const item of data.items) {
+      const [rows] = await connection.query(
+        `SELECT id, sale_price FROM canteen_products
+         WHERE id = ? AND point_of_sale = 'pelota_paleta' AND is_active = 1
+         FOR UPDATE`,
+        [item.product_id],
+      );
+      if (!rows.length) {
+        const error = new Error(
+          `Producto ${item.product_id} no disponible en el buffet`,
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+      const unitPrice = Number(rows[0].sale_price);
+      items.push({
+        productId: item.product_id,
+        quantity: item.quantity,
+        unitPrice,
+        subtotal: unitPrice * item.quantity,
+      });
+    }
+
+    const totalAmount = items.reduce((sum, it) => sum + it.subtotal, 0);
 
     const [saleResult] = await connection.query(
       `INSERT INTO canteen_sales (total_amount, payment_method, point_of_sale, notes)
        VALUES (?, ?, 'pelota_paleta', ?)`,
       [totalAmount, data.payment_method, data.notes || null],
     );
-
     const saleId = saleResult.insertId;
 
-    for (const item of data.items) {
+    for (const it of items) {
       await connection.query(
         `INSERT INTO canteen_sale_items (sale_id, product_id, quantity, unit_price, subtotal)
          VALUES (?, ?, ?, ?, ?)`,
-        [
-          saleId,
-          item.product_id,
-          item.quantity,
-          item.unit_price,
-          item.subtotal,
-        ],
+        [saleId, it.productId, it.quantity, it.unitPrice, it.subtotal],
       );
-
       await connection.query(
         "UPDATE canteen_products SET stock = GREATEST(0, stock - ?) WHERE id = ?",
-        [item.quantity, item.product_id],
+        [it.quantity, it.productId],
       );
     }
 
     await connection.commit();
-    res.status(201).json({ message: "Venta registrada con éxito", saleId });
+    res
+      .status(201)
+      .json({ message: "Venta registrada con éxito", saleId, totalAmount });
   } catch (error) {
     await connection.rollback();
     next(error);

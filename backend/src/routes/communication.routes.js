@@ -5,7 +5,7 @@ const authenticate = require("../middlewares/auth.middleware.js");
 const { authorize } = require("../middlewares/role.middleware.js");
 
 router.use(authenticate);
-router.use(authorize(["adminBirchenz", "secretaria"]));
+router.use(authorize([]));
 
 // Enviar recordatorios de cobro a socios con cuota vencida
 router.post(

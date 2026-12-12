@@ -1,56 +1,70 @@
 const express = require("express");
 const router = express.Router();
 const multer = require("multer");
-const { v2: cloudinary } = require("cloudinary");
+const cloudinary = require("../config/cloudinary.js");
+const { rateLimit } = require("../middlewares/rateLimit.js");
 
-// Configuración de Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+// La foto del carnet se sube desde el formulario público de asociación (antes
+// de que exista el socio), por eso el endpoint no exige login. Para que no
+// pueda usarse como almacenamiento gratuito: solo imágenes JPG/PNG/WEBP de
+// hasta 5 MB, se recortan a 500x500 y hay un límite de subidas por IP.
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"];
 
-// Guardamos temporalmente el archivo en memoria RAM
-const storage = multer.memoryStorage();
 const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // Máximo 5MB
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_MIME.includes(file.mimetype)) return cb(null, true);
+    const error = new Error("Solo se permiten imágenes JPG, PNG o WEBP");
+    error.statusCode = 400;
+    cb(error, false);
+  },
 });
 
-router.post("/photo", upload.single("photo"), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res
-        .status(400)
-        .json({ message: "No se subió ningún archivo de imagen." });
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyPrefix: "upload",
+  message: "Se alcanzó el límite de subidas de fotos. Probá más tarde.",
+});
+
+function uploadToCloudinary(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "depor_socios",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+        transformation: [{ width: 500, height: 500, crop: "limit" }],
+      },
+      (error, result) => (error ? reject(error) : resolve(result)),
+    );
+    stream.end(buffer);
+  });
+}
+
+router.post(
+  "/photo",
+  uploadLimiter,
+  upload.single("photo"),
+  async (req, res, next) => {
+    try {
+      if (!req.file) {
+        return res
+          .status(400)
+          .json({ message: "No se subió ningún archivo de imagen." });
+      }
+      const result = await uploadToCloudinary(req.file.buffer);
+      return res.status(200).json({ url: result.secure_url });
+    } catch (error) {
+      console.error("Error al subir a Cloudinary:", error);
+      const err = new Error(
+        "No se pudo procesar la imagen. Probá con otra foto.",
+      );
+      err.statusCode = error.statusCode || 502;
+      next(err);
     }
-
-    // Subida mediante stream nativo de Cloudinary v2
-    const uploadStream = () => {
-      return new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          {
-            folder: "depor_socios",
-            transformation: [{ width: 500, height: 500, crop: "limit" }],
-          },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result);
-          },
-        );
-        stream.end(req.file.buffer);
-      });
-    };
-
-    const result = await uploadStream();
-    return res.status(200).json({ url: result.secure_url });
-  } catch (error) {
-    console.error("Error al subir a Cloudinary:", error);
-    return res.status(500).json({
-      message: "Error al procesar imagen en Cloudinary",
-      error: error.message,
-    });
-  }
-});
+  },
+);
 
 module.exports = router;

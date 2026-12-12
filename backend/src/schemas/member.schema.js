@@ -52,7 +52,21 @@ const updateMemberStatusSchema = z.object({
   }),
 });
 
+const manualPaymentSchema = z.object({
+  months: z.coerce
+    .number()
+    .int("La cantidad de meses debe ser un número entero")
+    .min(1)
+    .max(36),
+  amount: z.coerce.number().nonnegative().max(100000000),
+  paymentMethod: z
+    .enum(["efectivo", "transferencia", "debito", "credito", "otro"])
+    .default("efectivo"),
+  notes: z.string().max(255).trim().optional().nullable(),
+});
+
 module.exports = {
+  manualPaymentSchema,
   createMemberSchema,
   updateMemberSchema,
   updateMemberStatusSchema,

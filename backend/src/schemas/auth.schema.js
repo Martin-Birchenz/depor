@@ -26,7 +26,8 @@ const registerUserSchema = z.object({
     .trim(),
   password: z
     .string({ required_error: "La contraseña es obligatoria" })
-    .min(6, "La contraseña debe tener al menos 6 caracteres"),
+    .min(10, "La contraseña debe tener al menos 10 caracteres")
+    .max(128),
 });
 
 module.exports = { loginSchema, registerUserSchema };

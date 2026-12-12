@@ -150,9 +150,11 @@ class CanteenController {
         );
 
         if (prodRows.length === 0) {
-          throw new Error(
+          const error = new Error(
             `Producto ${item.productId} no encontrado en cantina general`,
           );
+          error.statusCode = 400;
+          throw error;
         }
 
         const price = Number(prodRows[0].sale_price);

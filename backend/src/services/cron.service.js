@@ -2,27 +2,45 @@ const cron = require("node-cron");
 const memberRepository = require("../repositories/member.repository.js");
 const emailService = require("./email.service.js");
 
-const CUOTA_MENSUAL = Number(process.env.VALOR_CUOTA_SOCIO) || 5000;
-
-function getMemberFee(member) {
-  if (member.category === "honorario") return 0;
-  if (member.category === "familiar") {
-    let list = [];
-    if (typeof member.family_members === "string") {
-      try {
-        list = JSON.parse(member.family_members);
-      } catch {
-        list = [];
-      }
-    } else if (Array.isArray(member.family_members)) {
-      list = member.family_members;
-    }
-    return CUOTA_MENSUAL * (1 + (Array.isArray(list) ? list.length : 0));
-  }
-  return CUOTA_MENSUAL;
-}
+const { monthlyFeeFor: getMemberFee } = require("../utils/fees.js");
 
 const initCronJobs = () => {
+  // Día 1 de cada mes a las 6:00: cuotas de cursos y escuelitas del mes.
+  cron.schedule(
+    "0 6 1 * *",
+    async () => {
+      try {
+        const courseService = require("./course.service.js");
+        const result = await courseService.generateMonthlyFees();
+        console.log(
+          `[CRON] Cuotas de cursos ${result.period}: ${result.created}`,
+        );
+      } catch (error) {
+        if (error.code !== "ER_NO_SUCH_TABLE") {
+          console.error(
+            "[CRON] Error al generar cuotas de cursos:",
+            error.message,
+          );
+        }
+      }
+    },
+    { timezone: "America/Argentina/Buenos_Aires" },
+  );
+
+  // 0. Cada 15 minutos: vencer cobros online no pagados (libera abonos de
+  // pileta pendientes).
+  cron.schedule("*/15 * * * *", async () => {
+    try {
+      const chargeService = require("./charge.service.js");
+      const n = await chargeService.expirePending();
+      if (n) console.log(`[CRON] Cobros online vencidos: ${n}`);
+    } catch (error) {
+      if (error.code !== "ER_NO_SUCH_TABLE") {
+        console.error("[CRON] Error al vencer cobros:", error.message);
+      }
+    }
+  });
+
   // 1. Verificación diaria de cuotas vencidas según fecha individual paid_until (00:05 AM hora Argentina)
   cron.schedule(
     "5 0 * * *",

@@ -35,6 +35,28 @@ export default function AdminLayout() {
       roles: ["admin", "secretaria"],
     },
     {
+      label: "Turnero",
+      to: "/admin/turnero",
+      roles: [
+        "admin",
+        "secretaria",
+        "tenis",
+        "padel",
+        "pelota_paleta",
+        "futbol",
+      ],
+    },
+    {
+      label: "Cursos",
+      to: "/admin/cursos",
+      roles: ["admin", "secretaria", "cursos"],
+    },
+    {
+      label: "Pileta",
+      to: "/admin/pileta",
+      roles: ["admin", "secretaria", "pileta"],
+    },
+    {
       label: "Indumentaria",
       to: "/admin/indumentaria",
       roles: ["admin", "tienda", "secretaria"],
@@ -68,6 +90,11 @@ export default function AdminLayout() {
       label: "Salón y Quinchos",
       to: "/admin/salon",
       roles: ["admin", "salon", "secretaria"],
+    },
+    {
+      label: "Configuración",
+      to: "/admin/configuracion",
+      roles: ["admin", "secretaria"],
     },
   ];
 

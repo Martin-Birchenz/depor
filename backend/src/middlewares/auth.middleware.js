@@ -1,5 +1,16 @@
 const jwt = require("jsonwebtoken");
 
+function getSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    // Nunca firmar ni validar tokens con una clave por defecto.
+    const error = new Error("JWT_SECRET no configurado en el servidor");
+    error.statusCode = 500;
+    throw error;
+  }
+  return secret;
+}
+
 const authenticate = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -11,10 +22,7 @@ const authenticate = (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
-    const secret = process.env.JWT_SECRET;
-    const decoded = jwt.verify(token, secret);
-
-    req.user = decoded;
+    req.user = jwt.verify(token, getSecret());
     next();
   } catch (error) {
     if (
@@ -28,16 +36,18 @@ const authenticate = (req, res, next) => {
   }
 };
 
+// Si llega un token válido se identifica al usuario; si no, se sigue como
+// visitante anónimo (sin error).
 const optionalAuthenticate = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return next();
   }
   try {
-    const token = authHeader.split(" ")[1];
-    const secret = process.env.JWT_SECRET || "secreto_default_dev";
-    req.user = jwt.verify(token, secret);
-  } catch (error) {}
+    req.user = jwt.verify(authHeader.split(" ")[1], getSecret());
+  } catch {
+    req.user = undefined;
+  }
   next();
 };
 

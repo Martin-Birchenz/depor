@@ -1,3 +1,4 @@
+import { hasWhatsApp, whatsappLink } from "../../config/club";
 export default function Contacto() {
   return (
     <div className="py-5 bg-light min-vh-100">
@@ -46,14 +47,18 @@ export default function Contacto() {
                 </li>
               </ul>
               <div className="mt-auto pt-3 border-top border-secondary">
-                <a
-                  href="https://wa.me/5493435000000?text=Hola!%20Quería%20hacer%20una%20consulta%20sobre%20el%20club"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-outline-light w-100 py-2 btn-socio"
-                >
-                  Escribinos al WhatsApp
-                </a>
+                {hasWhatsApp && (
+                  <a
+                    href={whatsappLink(
+                      "Hola! Quería hacer una consulta sobre el club",
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-outline-light w-100 py-2 btn-socio"
+                  >
+                    Escribinos al WhatsApp
+                  </a>
+                )}
               </div>
             </div>
           </div>

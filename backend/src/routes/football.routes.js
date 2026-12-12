@@ -6,7 +6,7 @@ const { authorize } = require("../middlewares/role.middleware.js");
 const router = Router();
 
 router.use(authenticate);
-router.use(authorize(["adminBirchenz", "futbol", "secretaria"]));
+router.use(authorize(["futbol"]));
 
 // Plantel / Seguro de jugadores
 router.get("/players", (req, res, next) =>
