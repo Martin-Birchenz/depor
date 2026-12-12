@@ -225,7 +225,7 @@ export default function AdminDashboard() {
             <h5 className="fw-bold mb-0 text-dark">Colonia y Pileta</h5>
           </div>
           <Link
-            to="/admin/colonia"
+            to="/admin/pileta/colonia"
             className="btn btn-sm btn-outline-info fw-semibold text-dark"
           >
             Ver Colonia →

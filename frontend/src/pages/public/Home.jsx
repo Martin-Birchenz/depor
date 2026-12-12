@@ -90,15 +90,18 @@ export default function Home() {
           <h2 className="section-title">Deportes en el Club</h2>
           <div className="row g-4 mt-2">
             {[
-              { name: "Fútbol", img: futbol },
-              { name: "Tenis", img: tenis },
-              { name: "Pádel", img: padel },
-              { name: "Pelota Paleta", img: paleta },
-              { name: "Natación y Colonia", img: natacion },
-              { name: "Fútbol 5", img: futbol5 },
+              { name: "Fútbol", img: futbol, to: "/deportes" },
+              { name: "Tenis", img: tenis, to: "/turnos" },
+              { name: "Pádel", img: padel, to: "/turnos" },
+              { name: "Pelota Paleta", img: paleta, to: "/turnos" },
+              { name: "Pileta", img: natacion, to: "/pileta" },
+              { name: "Fútbol 5", img: futbol5, to: "/turnos" },
             ].map((sport, index) => (
               <div key={index} className="col-6 col-md-4">
-                <div className="sport-card p-3 bg-white shadow-sm grayscale">
+                <Link
+                  to={sport.to}
+                  className="sport-card d-block p-3 bg-white shadow-sm grayscale text-dark text-decoration-none"
+                >
                   <img
                     src={sport.img}
                     alt={sport.name}
@@ -108,7 +111,7 @@ export default function Home() {
                     }}
                   />
                   <h5 className="fw-bold mt-2 mb-0">{sport.name}</h5>
-                </div>
+                </Link>
               </div>
             ))}
           </div>

@@ -17,6 +17,10 @@ const getDefaultRoute = (role) => {
       return "/admin/indumentaria";
     case "juveniles":
       return "/admin/infantiles";
+    case "pileta":
+      return "/admin/pileta";
+    case "cursos":
+      return "/admin/pileta/cursos";
     case "secretaria":
     case "adminBirchenz":
     default:

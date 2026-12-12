@@ -13,11 +13,11 @@ import Footer from "./components/layout/Footer";
 import ProtectedRoute from "./components/admin/ProtectedRoute.jsx";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/common/ScrollTop";
+import RedirectKeepingQuery from "./components/common/RedirectKeepingQuery";
 
 import Home from "./pages/public/Home";
 import Indumentaria from "./pages/public/Indumentaria";
 import Socios from "./pages/public/Socios";
-import Colonia from "./pages/public/Colonia";
 import Historia from "./pages/public/Historia";
 import Deportes from "./pages/public/Deportes";
 import Contacto from "./pages/public/Contacto";
@@ -28,7 +28,6 @@ import Turnos from "./pages/public/Turnos";
 const Login = lazy(() => import("./components/admin/Login"));
 const Dashboard = lazy(() => import("./components/admin/Dashboard"));
 const AdminSocios = lazy(() => import("./pages/admin/AdminSocios"));
-const AdminColonia = lazy(() => import("./pages/admin/AdminColonia.jsx"));
 const AdminIndumentaria = lazy(
   () => import("./pages/admin/AdminIndumentaria.jsx"),
 );
@@ -40,10 +39,9 @@ const AdminPelotaPaleta = lazy(
   () => import("./pages/admin/AdminPelotaPaleta.jsx"),
 );
 const AdminSalon = lazy(() => import("./pages/admin/AdminSalon.jsx"));
-const AdminPileta = lazy(() => import("./pages/admin/AdminPileta.jsx"));
+const AdminPiletaHub = lazy(() => import("./pages/admin/AdminPiletaHub.jsx"));
 const AdminTurnero = lazy(() => import("./pages/admin/AdminTurnero.jsx"));
-const AdminCursos = lazy(() => import("./pages/admin/AdminCursos.jsx"));
-const Cursos = lazy(() => import("./pages/public/Cursos.jsx"));
+const Pileta = lazy(() => import("./pages/public/Pileta.jsx"));
 const Carnet = lazy(() => import("./pages/public/Carnet.jsx"));
 const AdminConfiguracion = lazy(
   () => import("./pages/admin/AdminConfiguracion.jsx"),
@@ -78,9 +76,17 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/indumentaria" element={<Indumentaria />} />
               <Route path="/socios" element={<Socios />} />
-              <Route path="/colonia" element={<Colonia />} />
-              <Route path="/pileta" element={<Colonia initialTab="libre" />} />
-              <Route path="/cursos" element={<Cursos />} />
+              <Route path="/pileta" element={<Pileta />} />
+              <Route path="/pileta/:section" element={<Pileta />} />
+              {/* Direcciones anteriores: redirigen conservando ?mp=retorno */}
+              <Route
+                path="/colonia"
+                element={<RedirectKeepingQuery to="/pileta/colonia" />}
+              />
+              <Route
+                path="/cursos"
+                element={<RedirectKeepingQuery to="/pileta/cursos" />}
+              />
               <Route path="/carnet/:token" element={<Carnet />} />
               <Route path="/historia" element={<Historia />} />
               <Route path="/deportes" element={<Deportes />} />
@@ -101,21 +107,33 @@ export default function App() {
                 >
                   <Route path="/admin" element={<Dashboard />} />
                   <Route path="/admin/socios" element={<AdminSocios />} />
-                  <Route path="/admin/colonia" element={<AdminColonia />} />
                   <Route
                     path="/admin/configuracion"
                     element={<AdminConfiguracion />}
                   />
                 </Route>
 
+                {/* Pileta: colonia, cursos de natación y pileta libre */}
                 <Route
                   element={
                     <ProtectedRoute
-                      allowedRoles={["admin", "secretaria", "pileta"]}
+                      allowedRoles={["admin", "secretaria", "pileta", "cursos"]}
                     />
                   }
                 >
-                  <Route path="/admin/pileta" element={<AdminPileta />} />
+                  <Route path="/admin/pileta" element={<AdminPiletaHub />} />
+                  <Route
+                    path="/admin/pileta/:section"
+                    element={<AdminPiletaHub />}
+                  />
+                  <Route
+                    path="/admin/colonia"
+                    element={<Navigate to="/admin/pileta/colonia" replace />}
+                  />
+                  <Route
+                    path="/admin/cursos"
+                    element={<Navigate to="/admin/pileta/cursos" replace />}
+                  />
                 </Route>
 
                 <Route
@@ -133,16 +151,6 @@ export default function App() {
                   }
                 >
                   <Route path="/admin/turnero" element={<AdminTurnero />} />
-                </Route>
-
-                <Route
-                  element={
-                    <ProtectedRoute
-                      allowedRoles={["admin", "secretaria", "cursos"]}
-                    />
-                  }
-                >
-                  <Route path="/admin/cursos" element={<AdminCursos />} />
                 </Route>
 
                 <Route

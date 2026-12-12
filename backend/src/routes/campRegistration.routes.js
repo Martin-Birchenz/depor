@@ -34,20 +34,20 @@ router.post(
 router.post(
   "/:id/payments",
   authenticate,
-  authorize([]),
+  authorize(["pileta"]),
   validate(campPaymentSchema),
   (req, res, next) =>
     campRegistrationController.registerPayment(req, res, next),
 );
 
-router.get("/", authenticate, authorize([]), (req, res, next) =>
+router.get("/", authenticate, authorize(["pileta"]), (req, res, next) =>
   campRegistrationController.getAll(req, res, next),
 );
 
 router.patch(
   "/:id/status",
   authenticate,
-  authorize([]),
+  authorize(["pileta"]),
   validate(updateCampRegistrationStatusSchema),
   (req, res, next) => campRegistrationController.updateStatus(req, res, next),
 );

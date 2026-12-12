@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import futbolImg from "../../assets/futbol-cdn.jpg";
 import tenisImg from "../../assets/tenis-cdn.jpg";
 import padelImg from "../../assets/padel-depor.jpeg";
@@ -16,24 +17,32 @@ export default function Deportes() {
     },
     {
       name: "Tenis",
+      to: "/turnos",
+      cta: "Reservar cancha",
       img: tenisImg,
       desc: "Canchas de polvo de ladrillo iluminadas. Clases individuales, grupales y torneos de fin de semana.",
       categories: "Iniciación, Intermedio y Competencia",
     },
     {
       name: "Pádel",
+      to: "/turnos",
+      cta: "Reservar cancha",
       img: padelImg,
       desc: "Canchas disponibles para alquiler particular y circuito de torneos internos por categorías.",
       categories: "Todas las categorías masculinas y femeninas",
     },
     {
       name: "Pelota Paleta",
+      to: "/turnos",
+      cta: "Reservar cancha",
       img: pelotaPaletaImg,
       desc: "El tradicional trinquete del club, referente histórico de la disciplina en la provincia de Entre Ríos.",
       categories: "Práctica libre, competencia y torneos",
     },
     {
       name: "Natación",
+      to: "/pileta",
+      cta: "Colonia, cursos y pileta libre",
       img: natacionImg,
       desc: "Temporada de verano, clases de natación para todas las edades y también para pileta libre.",
       categories: "Ambientación, Colonia y Adultos",
@@ -46,6 +55,8 @@ export default function Deportes() {
     },
     {
       name: "Canchas de Fútbol 5",
+      to: "/turnos",
+      cta: "Reservar cancha",
       img: futbolF5Img,
       desc: "Canchas de césped sintético iluminadas para partidos y torneos nocturnos entre amigos.",
       categories: "Turnos por hora",
@@ -89,6 +100,14 @@ export default function Deportes() {
                       {sport.categories}
                     </p>
                   </div>
+                  {sport.to && (
+                    <Link
+                      to={sport.to}
+                      className="btn btn-outline-dark btn-sm mt-3 align-self-start stretched-link"
+                    >
+                      {sport.cta} →
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>

@@ -30,11 +30,6 @@ export default function AdminLayout() {
       roles: ["admin", "secretaria"],
     },
     {
-      label: "Colonia",
-      to: "/admin/colonia",
-      roles: ["admin", "secretaria"],
-    },
-    {
       label: "Turnero",
       to: "/admin/turnero",
       roles: [
@@ -47,14 +42,9 @@ export default function AdminLayout() {
       ],
     },
     {
-      label: "Cursos",
-      to: "/admin/cursos",
-      roles: ["admin", "secretaria", "cursos"],
-    },
-    {
       label: "Pileta",
       to: "/admin/pileta",
-      roles: ["admin", "secretaria", "pileta"],
+      roles: ["admin", "secretaria", "pileta", "cursos"],
     },
     {
       label: "Indumentaria",

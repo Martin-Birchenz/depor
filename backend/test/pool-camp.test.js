@@ -275,7 +275,10 @@ test(
       );
       assert.equal(buy.data.data.checkoutUrl, "https://mp.test/checkout");
       assert.match(mp.created[0].external_reference, /^charge:\d+$/);
-      assert.match(mp.created[0].back_urls.success, /\/pileta\?mp=retorno$/);
+      assert.match(
+        mp.created[0].back_urls.success,
+        /\/pileta\/libre\?mp=retorno$/,
+      );
 
       const ref = mp.created[0].external_reference;
       const price = mp.created[0].items[0].unit_price;

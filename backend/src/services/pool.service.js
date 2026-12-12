@@ -202,7 +202,7 @@ async function sellPass(
   let checkoutUrl = null;
   if (!paidNow) {
     const charge = await chargeService.findById(chargeId);
-    checkoutUrl = await chargeService.createCheckout(charge, "/pileta");
+    checkoutUrl = await chargeService.createCheckout(charge, "/pileta/libre");
   }
 
   return {

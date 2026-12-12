@@ -163,7 +163,7 @@ export default function AdminColonia() {
     <div>
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
         <div>
-          <h2 className="fw-bold mb-1">Colonia de Vacaciones y Pileta</h2>
+          <h2 className="h4 fw-bold mb-1">Colonia de verano</h2>
           <p className="text-muted small mb-0">
             Control de inscriptos, aptos médicos y administración de cupos por
             turno.

@@ -84,8 +84,8 @@ router.post(
   }),
 );
 
-// --- Panel: profesores (rol "cursos"), secretaría y administración ---
-router.use(authenticate, authorize(["cursos"]));
+// --- Panel: profesores (rol "cursos"), personal de pileta, secretaría y administración ---
+router.use(authenticate, authorize(["cursos", "pileta"]));
 
 router.get(
   "/",
