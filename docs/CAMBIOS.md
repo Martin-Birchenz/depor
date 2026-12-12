@@ -1,5 +1,47 @@
 # Registro de cambios
 
+## Bloque 3 — Turnero online (2026-12-12)
+
+Verificado con `npm test` (12 pruebas) y `npm run test:db` (25 pruebas) contra
+MariaDB local, y recorriendo la reserva pública y la grilla del panel.
+
+### Reserva desde la web (página Turnos)
+- Fútbol 5, tenis, pádel y pelota paleta: se elige disciplina y día, se ven
+  los horarios libres de cada cancha y se reserva con DNI, nombre y teléfono.
+- **Precio de socio automático** por DNI (titular o familiar al día) usando el
+  descuento cargado en cada cancha.
+- **Seña opcional** (Configuración > Turnos, 0% por defecto): con seña el
+  horario queda retenido unos minutos mientras se paga por Mercado Pago; si
+  no se paga, se libera solo. Si alguien paga tarde y el horario ya lo tomó
+  otra persona, no se pisa: la reserva queda marcada para devolver o
+  reprogramar.
+- Sin seña la reserva queda confirmada y se paga en el club.
+- La web nunca muestra quién reservó.
+- **Apagada por defecto**: se activa en Configuración > Turnos de canchas.
+
+### Grilla en el panel (nuevo: Turnero)
+- Una grilla por día con todas las canchas de la disciplina: libre, ocupado,
+  esperando seña, jugado, sin cobrar, online o fijo.
+- Reservar tocando un horario libre, con precio de socio por DNI.
+- **Turnos fijos semanales** (4 a 26 semanas): las fechas ocupadas se
+  saltean y se informan; se pueden cancelar "esta y las siguientes".
+- Marcar cobrado o jugado, y cancelar.
+- Cada encargado ve solo su disciplina (fútbol 5 lo gestiona el rol
+  `futbol`); secretaría y administración, todas.
+- Las pantallas de cada disciplina siguen funcionando como antes.
+
+### Configuración nueva (Turnos de canchas)
+- Reserva online sí/no, seña %, horas para cancelar, días de anticipación,
+  anticipación mínima, minutos para pagar la seña, y por disciplina: online
+  sí/no, duración del turno, apertura y cierre.
+
+### Para desplegar
+1. Backup y `npm run migrate` (aplica la 003: `reservations.user_id` admite
+   vacío para reservas web; estado `pendiente_pago`; columnas `client_dni`,
+   `source`, `deposit_amount`, `charge_id`, `series_id`).
+2. Revisar tarifas de cada cancha (las que tienen $0 no se ofrecen online).
+3. Activar la reserva online en Configuración cuando el club esté listo.
+
 ## Bloque 2 — Temporada de verano: pileta libre, colonia y configuración (2026-12-12)
 
 Verificado con `npm test` (11 pruebas) y `npm run test:db` (18 pruebas) contra

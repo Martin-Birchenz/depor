@@ -169,3 +169,20 @@ test("pileta: vigencia de abonos", () => {
   );
   assert.match(generateCode(), /^[2-9A-HJKMNP-Z]{8}$/);
 });
+
+test("turnero: grilla de horarios y precio por duración con descuento de socio", () => {
+  const {
+    slotTimes,
+    priceFor,
+  } = require("../src/services/courtBooking.service.js");
+  const padel = slotTimes({ duracion: 90, apertura: "09:00", cierre: "24:00" });
+  assert.equal(padel[0].start, "09:00");
+  assert.equal(padel[0].end, "10:30");
+  assert.equal(padel.at(-1).end, "24:00");
+  assert.equal(padel.length, 10);
+  const tenis = slotTimes({ duracion: 60, apertura: "08:00", cierre: "22:00" });
+  assert.equal(tenis.length, 14);
+  const facility = { default_price: 12000, member_discount_percent: 35 };
+  assert.equal(priceFor(facility, 90, false), 18000);
+  assert.equal(priceFor(facility, 90, true), 11700);
+});

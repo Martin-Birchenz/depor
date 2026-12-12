@@ -19,6 +19,8 @@ function normalizeTime(value) {
   const match = /^(\d{1,2}):(\d{2})/.exec(str);
   if (!match) return null;
   const hhmm = `${match[1].padStart(2, "0")}:${match[2]}`;
+  // "24:00" se acepta como fin de jornada (turnos hasta la medianoche).
+  if (hhmm === "24:00") return hhmm;
   return TIME_RE.test(hhmm) ? hhmm : null;
 }
 
@@ -37,8 +39,14 @@ async function createReservation({
   reservationType = "casual",
   conflictCheck = null,
   conflictMessage = "La cancha ya está ocupada en ese horario.",
+  status = "confirmada",
+  extra = {},
+  allowAnonymous = false,
+  conn: externalConn = null,
 }) {
-  if (!userId) throw httpError(401, "Usuario no identificado en la sesión");
+  if (!userId && !allowAnonymous) {
+    throw httpError(401, "Usuario no identificado en la sesión");
+  }
 
   const startTime = normalizeTime(data.start_time);
   const endTime = normalizeTime(data.end_time);
@@ -49,9 +57,11 @@ async function createReservation({
     throw httpError(400, "La hora de fin debe ser posterior a la de inicio.");
   }
 
-  const conn = await pool.getConnection();
+  // Con una conexión externa la transacción la maneja quien llama (para
+  // crear la reserva y su cobro juntos).
+  const conn = externalConn || (await pool.getConnection());
   try {
-    await conn.beginTransaction();
+    if (!externalConn) await conn.beginTransaction();
 
     const [facilities] = await conn.query(
       `SELECT idfacilities, sport_type, is_active FROM facilities
@@ -82,15 +92,28 @@ async function createReservation({
 
     if (hasConflict) throw httpError(409, conflictMessage);
 
+    const columns = [
+      "facility_id",
+      "user_id",
+      "member_id",
+      "client_name",
+      "client_phone",
+      "reservation_date",
+      "start_time",
+      "end_time",
+      "reservation_type",
+      "final_price",
+      "payment_method",
+      "status",
+      "notes",
+      ...Object.keys(extra),
+    ];
     const [result] = await conn.query(
-      `INSERT INTO reservations
-        (facility_id, user_id, member_id, client_name, client_phone,
-         reservation_date, start_time, end_time, reservation_type,
-         final_price, payment_method, status, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmada', ?)`,
+      `INSERT INTO reservations (${columns.join(", ")})
+       VALUES (${columns.map(() => "?").join(", ")})`,
       [
         data.facility_id,
-        userId,
+        userId || null,
         data.member_id || null,
         data.client_name,
         data.client_phone,
@@ -100,17 +123,19 @@ async function createReservation({
         reservationType,
         data.final_price,
         data.payment_method || "pendiente",
+        status,
         data.notes ? String(data.notes).slice(0, 255) : null,
+        ...Object.values(extra),
       ],
     );
 
-    await conn.commit();
+    if (!externalConn) await conn.commit();
     return result.insertId;
   } catch (error) {
-    await conn.rollback();
+    if (!externalConn) await conn.rollback();
     throw error;
   } finally {
-    conn.release();
+    if (!externalConn) conn.release();
   }
 }
 
@@ -120,7 +145,11 @@ async function createReservation({
  * o un alquiler del salón).
  */
 async function updateReservationStatus({ id, status, sportType }) {
-  if (!["confirmada", "cancelada", "completada"].includes(status)) {
+  if (
+    !["confirmada", "cancelada", "completada", "pendiente_pago"].includes(
+      status,
+    )
+  ) {
     throw httpError(400, "Estado de reserva inválido");
   }
   const [result] = await pool.query(

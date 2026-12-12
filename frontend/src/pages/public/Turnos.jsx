@@ -2,6 +2,7 @@ import { hasWhatsApp, openWhatsApp } from "../../config/club";
 import { useEffect, useState } from "react";
 import { getFacilities } from "../../service/facility.service";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import OnlineBooking from "../../components/public/OnlineBooking";
 
 // Canchas que se alquilan por hora y tienen precio cargado (el salón y los
 // quinchos se cobran por evento y tienen su propio circuito).
@@ -49,6 +50,9 @@ export default function Turnos() {
       </div>
 
       <div className="container" style={{ maxWidth: "1000px" }}>
+        <OnlineBooking />
+
+        <h2 className="h5 fw-bold mb-3">Tarifas por hora</h2>
         {loading ? (
           <LoadingSpinner message="Cargando reservas..." />
         ) : loadError || facilities.length === 0 ? (

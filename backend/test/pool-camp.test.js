@@ -189,7 +189,12 @@ test(
       "no expone secciones internas",
     );
 
-    const turnos = { sena_porcentaje: 20, cancelacion_horas: 12 };
+    const settings = require("../src/services/settings.service.js");
+    const turnos = {
+      ...(await settings.get("turnos")),
+      sena_porcentaje: 20,
+      cancelacion_horas: 12,
+    };
     assert.equal(
       (
         await api("PUT", "/settings/turnos", {
@@ -210,7 +215,7 @@ test(
     );
     const bad = await api("PUT", "/settings/turnos", {
       token: adminToken,
-      body: { sena_porcentaje: 150, cancelacion_horas: 12 },
+      body: { ...turnos, sena_porcentaje: 150 },
     });
     assert.equal(bad.status, 400);
   },

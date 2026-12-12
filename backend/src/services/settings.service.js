@@ -81,9 +81,30 @@ const DEFAULTS = {
     ],
   },
   turnos: {
-    // Seña para reservas online (0 = sin seña). Se usará en el turnero online.
+    // Reserva desde la web: apagada hasta que el club la habilite.
+    reserva_online: false,
+    // Seña para reservas online (0 = se reserva sin pagar por adelantado).
     sena_porcentaje: 0,
     cancelacion_horas: 24,
+    anticipacion_dias: 14,
+    anticipacion_minima_minutos: 60,
+    minutos_para_pagar_sena: 20,
+    deportes: {
+      futbol_5: {
+        online: true,
+        duracion: 60,
+        apertura: "09:00",
+        cierre: "24:00",
+      },
+      tenis: { online: true, duracion: 60, apertura: "08:00", cierre: "22:00" },
+      padel: { online: true, duracion: 90, apertura: "09:00", cierre: "24:00" },
+      pelota_paleta: {
+        online: true,
+        duracion: 60,
+        apertura: "09:00",
+        cierre: "23:00",
+      },
+    },
   },
 };
 
@@ -91,6 +112,9 @@ const money = z.coerce.number().min(0).max(100000000);
 const dateStr = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida (AAAA-MM-DD)");
+const timeStr = z
+  .string()
+  .regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Hora inválida (HH:MM)");
 
 const SCHEMAS = {
   cuota_social: z.object({
@@ -160,8 +184,25 @@ const SCHEMAS = {
       path: ["edad_maxima"],
     }),
   turnos: z.object({
+    reserva_online: z.boolean(),
     sena_porcentaje: z.coerce.number().int().min(0).max(100),
     cancelacion_horas: z.coerce.number().int().min(0).max(168),
+    anticipacion_dias: z.coerce.number().int().min(1).max(90),
+    anticipacion_minima_minutos: z.coerce.number().int().min(0).max(2880),
+    minutos_para_pagar_sena: z.coerce.number().int().min(5).max(120),
+    deportes: z.record(
+      z.enum(["futbol_5", "tenis", "padel", "pelota_paleta"]),
+      z
+        .object({
+          online: z.boolean(),
+          duracion: z.coerce.number().int().min(30).max(240),
+          apertura: timeStr,
+          cierre: timeStr,
+        })
+        .refine((d) => d.apertura < d.cierre, {
+          message: "El cierre debe ser posterior a la apertura",
+        }),
+    ),
   }),
 };
 
@@ -249,6 +290,13 @@ async function getPublic() {
       temporada_fin: all.pileta.temporada_fin,
       horario: all.pileta.horario,
       abonos: all.pileta.abonos.filter((a) => a.activo),
+    },
+    turnos: {
+      reserva_online: all.turnos.reserva_online,
+      sena_porcentaje: all.turnos.sena_porcentaje,
+      cancelacion_horas: all.turnos.cancelacion_horas,
+      anticipacion_dias: all.turnos.anticipacion_dias,
+      deportes: all.turnos.deportes,
     },
     colonia: {
       precios_confirmados: all.colonia.precios_confirmados,
