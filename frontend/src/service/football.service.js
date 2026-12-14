@@ -67,3 +67,57 @@ export const removePlayerFromFootballTournament = async (
   );
   return data;
 };
+
+export const updateFootballInsurance = async (id, payload) => {
+  const { data } = await api.patch(
+    `/football/players/${id}/insurance`,
+    payload,
+  );
+  return data;
+};
+
+// Pases
+export const getFootballTransfers = async (params = {}) => {
+  const { data } = await api.get("/football/transfers", { params });
+  return data.data || [];
+};
+
+export const createFootballTransfer = async (payload) => {
+  const { data } = await api.post("/football/transfers", payload);
+  return data;
+};
+
+export const updateFootballTransfer = async (id, payload) => {
+  const { data } = await api.patch(`/football/transfers/${id}`, payload);
+  return data;
+};
+
+export const deleteFootballTransfer = async (id) => {
+  const { data } = await api.delete(`/football/transfers/${id}`);
+  return data;
+};
+
+// Listas por torneo
+export const updateFootballTournament = async (id, payload) => {
+  const { data } = await api.put(`/football/tournaments/${id}`, payload);
+  return data;
+};
+
+export const addAvailablePlayersToTournament = async (tournamentId) => {
+  const { data } = await api.post(
+    `/football/tournaments/${tournamentId}/players/available`,
+  );
+  return data;
+};
+
+export const setTournamentJersey = async (
+  tournamentId,
+  playerId,
+  jerseyNumber,
+) => {
+  const { data } = await api.patch(
+    `/football/tournaments/${tournamentId}/players/${playerId}`,
+    { jerseyNumber },
+  );
+  return data;
+};

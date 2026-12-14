@@ -2,47 +2,76 @@ const { Router } = require("express");
 const footballController = require("../controllers/football.controller.js");
 const authenticate = require("../middlewares/auth.middleware.js");
 const { authorize } = require("../middlewares/role.middleware.js");
+const validate = require("../middlewares/validate.middleware.js");
+const {
+  playerSchema,
+  insuranceSchema,
+  transferSchema,
+  transferUpdateSchema,
+  tournamentSchema,
+  tournamentPlayerSchema,
+  jerseySchema,
+} = require("../schemas/football.schema.js");
 
 const router = Router();
+const c = (method) => (req, res, next) =>
+  footballController[method](req, res, next);
 
 router.use(authenticate);
 router.use(authorize(["futbol"]));
 
-// Plantel / Seguro de jugadores
-router.get("/players", (req, res, next) =>
-  footballController.getPlayers(req, res, next),
+// Plantel y seguro social
+router.get("/players", c("getPlayers"));
+router.post("/players", validate(playerSchema), c("createPlayer"));
+router.put("/players/:id", validate(playerSchema), c("updatePlayer"));
+router.patch(
+  "/players/:id/insurance",
+  validate(insuranceSchema),
+  c("updateInsurance"),
 );
-router.post("/players", (req, res, next) =>
-  footballController.createPlayer(req, res, next),
+router.delete("/players/:id", c("deletePlayer"));
+
+// Pases (fichajes, préstamos y bajas)
+router.get("/transfers", c("getTransfers"));
+router.post("/transfers", validate(transferSchema), c("createTransfer"));
+router.patch(
+  "/transfers/:id",
+  validate(transferUpdateSchema),
+  c("updateTransfer"),
 );
-router.put("/players/:id", (req, res, next) =>
-  footballController.updatePlayer(req, res, next),
-);
-router.delete("/players/:id", (req, res, next) =>
-  footballController.deletePlayer(req, res, next),
-);
+router.delete("/transfers/:id", c("deleteTransfer"));
 
 // Gastos y cierre de caja
-router.get("/expenses", (req, res, next) =>
-  footballController.getExpenses(req, res, next),
-);
-router.post("/expenses", (req, res, next) =>
-  footballController.createExpense(req, res, next),
-);
-router.post("/expenses/close", (req, res, next) =>
-  footballController.closeExpensesSession(req, res, next),
-);
+router.get("/expenses", c("getExpenses"));
+router.post("/expenses", c("createExpense"));
+router.post("/expenses/close", c("closeExpensesSession"));
 
-router.get("/tournaments", footballController.getTournaments);
-router.post("/tournaments", footballController.createTournament);
-router.delete("/tournaments/:id", footballController.deleteTournament);
+// Listas de buena fe por torneo
+router.get("/tournaments", c("getTournaments"));
+router.post("/tournaments", validate(tournamentSchema), c("createTournament"));
+router.put(
+  "/tournaments/:id",
+  validate(tournamentSchema),
+  c("updateTournament"),
+);
+router.delete("/tournaments/:id", c("deleteTournament"));
 router.post(
   "/tournaments/:id/players",
-  footballController.addPlayerToTournament,
+  validate(tournamentPlayerSchema),
+  c("addPlayerToTournament"),
+);
+router.post(
+  "/tournaments/:id/players/available",
+  c("addAvailableToTournament"),
+);
+router.patch(
+  "/tournaments/:id/players/:playerId",
+  validate(jerseySchema),
+  c("setJersey"),
 );
 router.delete(
   "/tournaments/:id/players/:playerId",
-  footballController.removePlayerFromTournament,
+  c("removePlayerFromTournament"),
 );
 
 module.exports = router;

@@ -1,5 +1,53 @@
 # Registro de cambios
 
+## Fútbol: pases y listas por torneo separados (2026-12-14)
+
+Antes la pestaña "Pases y Listas por Torneo" mezclaba las dos cosas: el tipo
+de pase se cambiaba con un desplegable dentro de la lista y se podía anotar
+a cualquiera del plantel. Ahora son dos pestañas con una regla clara:
+**el pase define si el jugador está disponible, y las listas se arman solo
+con jugadores disponibles.**
+
+### Pases (pestaña nueva)
+- Cada movimiento queda registrado: fichaje, préstamo desde otro club,
+  préstamo a otro club y baja, con club, fechas, estado (en trámite,
+  aprobado, rechazado, finalizado) y observaciones.
+- Botones Aprobar / Rechazar para los trámites y Finalizar para préstamos
+  (cuando un jugador vuelve antes o termina un préstamo).
+- Resumen arriba: habilitados, en trámite, prestados, préstamos que vencen
+  en 30 días y jugadores sin pase vigente.
+
+### Disponibilidad (la calcula el sistema)
+- **Habilitado:** fichaje aprobado, o préstamo desde otro club aprobado y
+  vigente.
+- **No disponible:** prestado a otro club (hasta que vuelve), baja, préstamo
+  vencido, pase en trámite o sin pase.
+- El plantel muestra esa columna y se puede filtrar por disponibles.
+
+### Listas por torneo
+- El torneo tiene división (Primera, Sub-23 o todas) y fechas.
+- **Sumar plantel disponible:** agrega de una vez a todos los habilitados de
+  la división que no estén en la lista, hasta el cupo.
+- También se puede sumar de a uno; el listado solo ofrece habilitados y
+  muestra aparte los que no se pueden anotar y por qué.
+- El sistema rechaza: jugadores no habilitados, cupo lleno y camisetas
+  repetidas. La camiseta se edita en la misma tabla.
+- **Avisos** en cada jugador de la lista: préstamo que vence antes de que
+  termine el torneo, seguro social no activo, o si después de anotarlo se
+  fue a préstamo o le dieron la baja (no se lo saca solo: decide la
+  subcomisión).
+- El PDF incluye división, fechas del torneo y el pase de cada jugador.
+
+### Técnico
+- Migración `005_futbol_pases` (solo agrega): tabla `football_transfers` y
+  columnas `division`, `start_date`, `end_date` en `football_tournaments`.
+  A cada jugador existente se le crea el pase que ya tenía en su ficha
+  (fichado o a préstamo, aprobado), así nadie pierde la habilitación.
+- Validación con Zod en todas las rutas de fútbol; control de DNI repetido.
+- Tests: `test/football.test.js` (3 escenarios) y un test unitario de la
+  regla de habilitación.
+
+
 ## Pileta como sección única (2026-12-12)
 
 Colonia, cursos de natación y pileta libre son parte de la pileta: ahora

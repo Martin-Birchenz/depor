@@ -186,3 +186,57 @@ test("turnero: grilla de horarios y precio por duración con descuento de socio"
   assert.equal(priceFor(facility, 90, false), 18000);
   assert.equal(priceFor(facility, 90, true), 11700);
 });
+
+test("fútbol: el estado del pase define si el jugador está habilitado", () => {
+  const { computePassStatus } = require("../src/services/football.service.js");
+  const hoy = "2026-12-14";
+  const t = (type, extra = {}) => ({
+    type,
+    status: "aprobado",
+    start_date: null,
+    end_date: null,
+    other_club: "Otro",
+    ...extra,
+  });
+
+  assert.equal(computePassStatus([], hoy).code, "sin_pase");
+  assert.equal(
+    computePassStatus([t("fichaje", { status: "en_tramite" })], hoy).code,
+    "en_tramite",
+  );
+  assert.equal(computePassStatus([t("fichaje")], hoy).available, true);
+  // Préstamo desde otro club: habilitado mientras esté vigente.
+  const vigente = computePassStatus(
+    [t("prestamo_entrante", { end_date: "2027-06-30" })],
+    hoy,
+  );
+  assert.equal(vigente.available, true);
+  assert.equal(vigente.until, "2027-06-30");
+  assert.equal(
+    computePassStatus([t("prestamo_entrante", { end_date: "2026-11-30" })], hoy)
+      .code,
+    "vencido",
+  );
+  // Fichado pero prestado a otro club: no disponible hasta que vuelva.
+  const prestado = [
+    t("fichaje"),
+    t("prestamo_saliente", { end_date: "2027-01-31" }),
+  ];
+  assert.equal(computePassStatus(prestado, hoy).code, "prestado");
+  assert.equal(computePassStatus(prestado, "2027-02-01").code, "habilitado");
+  // Préstamo saliente que todavía no empezó no lo saca del plantel.
+  assert.equal(
+    computePassStatus(
+      [t("fichaje"), t("prestamo_saliente", { start_date: "2027-01-10" })],
+      hoy,
+    ).code,
+    "habilitado",
+  );
+  // Baja aprobada: se fue del club.
+  assert.equal(computePassStatus([t("fichaje"), t("baja")], hoy).code, "baja");
+  // Pases rechazados no cuentan.
+  assert.equal(
+    computePassStatus([t("fichaje", { status: "rechazado" })], hoy).code,
+    "sin_pase",
+  );
+});
